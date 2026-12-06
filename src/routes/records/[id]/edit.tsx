@@ -2,11 +2,8 @@ import { type RouteProps, useSearchParams } from '@solidjs/router';
 import { defineFileRoute } from '@solidjs/router/fs';
 import { Show, createMemo } from 'solid-js';
 
-import RecordEditForm, {
-  listPlaceOf,
-  recordFormCrumbs,
-  returnHref,
-} from '~/components/record-edit-form';
+import RecordEditForm from '~/components/record-edit-form';
+import { listPlaceOf, recordCrumbs, returnHref } from '~/components/record-list-place';
 import EditPage from '~/components/edit-page';
 import { getRecordEdit, getRecordEditOptions, requireRecordOffPhoto } from '~/data/records';
 import { idParam, stringParams } from '~/lib/route-params';
@@ -20,7 +17,7 @@ import type { Crumbs } from '~/lib/breadcrumbs';
 // photographed page to its photo, where it is edited beside it. The list's
 // ?kind=, ?q=, ?page= and ?source= ride along, so saving or cancelling
 // returns to the same place in the list.
-const crumbs: Crumbs = ({ query }) => recordFormCrumbs(listPlaceOf(query), m.record_edit_title());
+const crumbs: Crumbs = ({ query }) => recordCrumbs(listPlaceOf(query), m.record_edit_title());
 
 export const route = defineFileRoute('/records/:id/edit', {
   info: { crumbs },

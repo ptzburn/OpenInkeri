@@ -1,7 +1,8 @@
-// The records table, as the records list shows one kind's page of it and a
-// source's page photo shows the records transcribed from that page: one
-// row per record, with the kind's columns and, for those who may edit, an
-// edit link.
+// The records table, as the records list shows one kind's page of it: one
+// row per record, with the kind's columns, opening the record's page (its
+// main name a link to it, the rest of the row a click away) and, for those
+// who may edit, an edit link.
+import { useNavigate } from '@solidjs/router';
 import { For, Show } from 'solid-js';
 import { dynamic } from '@solidjs/web';
 import TwinsIcon from '~icons/ri/group-line';
@@ -18,11 +19,15 @@ import type { RecordKind } from '~/lib/record-kinds';
 import { cn } from '~/lib/utils';
 import { m } from '~/paraglide/messages.js';
 
-/** The table of `rows`, all of `kind`; `editHref` gives a row's edit link, for those who may edit. */
+/**
+ * The table of `rows`, all of `kind`; `viewHref` gives a row's page, and
+ * `editHref` its edit link, for those who may edit.
+ */
 export default function RecordTable(props: {
   kind: RecordKind;
   rows: RecordRow[];
   canEdit: boolean;
+  viewHref: (row: RecordRow) => string;
   editHref: (row: RecordRow) => string;
 }) {
   return (
@@ -41,6 +46,7 @@ export default function RecordTable(props: {
             <RecordTableRow
               kind={props.kind}
               row={row()}
+              viewHref={props.viewHref(row())}
               editHref={props.canEdit ? props.editHref(row()) : undefined}
             />
           )}
@@ -105,7 +111,25 @@ const info = 'text-sky-600 dark:text-sky-500';
 // don't), so the table fits the page as far as it can.
 const wrap = 'min-w-28 whitespace-normal';
 
-function RecordTableRow(props: { kind: RecordKind; row: RecordRow; editHref?: string }) {
+// The link to a record's page from its main name (or number): the name, or
+// for a record without one a name for screen readers.
+function Lead(props: { href: string; text: string }) {
+  return (
+    <a href={props.href} class="font-medium underline-offset-4 hover:underline">
+      <Show when={props.text} fallback={<span class="sr-only">{m.record_view_open()}</span>}>
+        {props.text}
+      </Show>
+    </a>
+  );
+}
+
+function RecordTableRow(props: {
+  kind: RecordKind;
+  row: RecordRow;
+  viewHref: string;
+  editHref?: string;
+}) {
+  const navigate = useNavigate();
   const entryNo = () => <TableCell class="tabular-nums">{props.row.entryNo}</TableCell>;
   const date = (value: string | null) => (
     <TableCell class="tabular-nums">{formatPartialDate(value)}</TableCell>
@@ -131,7 +155,14 @@ function RecordTableRow(props: { kind: RecordKind; row: RecordRow; editHref?: st
   );
 
   return (
-    <TableRow class={cn(props.row.lost && 'text-muted-foreground')}>
+    // A click anywhere on the row but its links opens the record; the
+    // keyboard has the main name's link.
+    <TableRow
+      class={cn('cursor-pointer', props.row.lost && 'text-muted-foreground')}
+      onClick={(event: MouseEvent) => {
+        if (!(event.target as Element).closest('a, button')) navigate(props.viewHref);
+      }}
+    >
       <Show when={props.kind === 'baptisms'}>
         {entryNo()}
         {date(props.row.birthDate)}
@@ -140,7 +171,7 @@ function RecordTableRow(props: { kind: RecordKind; row: RecordRow; editHref?: st
           <div class="flex flex-wrap items-center gap-1">
             {lost()}
             {stillborn()}
-            <span class="font-medium">{localName(props.row.child)}</span>
+            <Lead href={props.viewHref} text={localName(props.row.child)} />
             <Show when={props.row.multipleBirth}>
               {(count) => (
                 <Show
@@ -168,7 +199,7 @@ function RecordTableRow(props: { kind: RecordKind; row: RecordRow; editHref?: st
         {date(props.row.date)}
         <TableCell class={wrap}>
           {lost()}
-          <Spouse person={props.row.groom} />
+          <Spouse person={props.row.groom} href={props.viewHref} />
         </TableCell>
         <TableCell class={wrap}>
           <Spouse person={props.row.bride} />
@@ -183,7 +214,7 @@ function RecordTableRow(props: { kind: RecordKind; row: RecordRow; editHref?: st
           <div class="flex flex-wrap items-center gap-1">
             {lost()}
             {stillborn()}
-            <span class="font-medium">{localName(props.row.deceased)}</span>
+            <Lead href={props.viewHref} text={localName(props.row.deceased)} />
           </div>
         </TableCell>
         <TableCell>{props.row.deceased?.age}</TableCell>
@@ -198,7 +229,9 @@ function RecordTableRow(props: { kind: RecordKind; row: RecordRow; editHref?: st
           {lost()}
           <Place place={props.row.village} asWritten={props.row.villageAsWritten} />
         </TableCell>
-        <TableCell class="tabular-nums">{props.row.holding?.holdingNo}</TableCell>
+        <TableCell class="tabular-nums">
+          <Lead href={props.viewHref} text={props.row.holding?.holdingNo ?? ''} />
+        </TableCell>
         <TableCell class="min-w-64 whitespace-normal">
           <Members members={props.row.members} />
         </TableCell>
@@ -209,7 +242,9 @@ function RecordTableRow(props: { kind: RecordKind; row: RecordRow; editHref?: st
           {lost()}
           <Place place={props.row.village} asWritten={props.row.villageAsWritten} />
         </TableCell>
-        <TableCell class="tabular-nums">{props.row.holding?.holdingNo}</TableCell>
+        <TableCell class="tabular-nums">
+          <Lead href={props.viewHref} text={props.row.holding?.holdingNo ?? ''} />
+        </TableCell>
         <TableCell class="min-w-64 whitespace-normal">
           <Members members={props.row.members} />
         </TableCell>
@@ -237,13 +272,16 @@ function Place(props: { place: Names | null; asWritten: string | null }) {
   );
 }
 
-// A bride or groom: the name, then their age and where they lived.
-function Spouse(props: { person: RecordRow['groom'] }) {
+// A bride or groom: the name (with `href`, a link to the record's page),
+// then their age and where they lived.
+function Spouse(props: { person: RecordRow['groom']; href?: string }) {
   return (
     <Show when={props.person}>
       {(p) => (
         <div class="flex flex-col">
-          <span class="font-medium">{localName(p())}</span>
+          <Show when={props.href} fallback={<span class="font-medium">{localName(p())}</span>}>
+            {(href) => <Lead href={href()} text={localName(p())} />}
+          </Show>
           <span class="text-xs text-muted-foreground">
             <Show when={p().age}>{(age) => <>{m.records_age({ age: age() })}</>}</Show>
             <Show when={p().age && (p().residence || p().residenceAsWritten)}> · </Show>

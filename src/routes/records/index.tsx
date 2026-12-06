@@ -144,6 +144,7 @@ export default function Records() {
           rows={list()?.records ?? []}
           canEdit={canEdit()}
           // The link carries the list's place, to return to it.
+          viewHref={(row) => paths.records(row.id)(listPlace())}
           editHref={(row) => paths.records(row.id).edit(listPlace())}
         />
         <Pagination

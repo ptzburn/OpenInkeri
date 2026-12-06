@@ -23,12 +23,14 @@ import NameFields from '~/components/name-fields';
 import PersonLinkField from '~/components/person-link-field';
 import { NewClergyFields, NewRelationFields, placeLookup } from '~/components/new-row-fields';
 import {
+  recordDateLabels,
   baptismLocationLabels,
   editedRoleLabels,
   recordStatusLabels,
   sexLabels,
 } from '~/components/labels';
 import LeaveGuard from '~/components/leave-guard';
+import type { ListPlace } from '~/components/record-list-place';
 import { Alert, AlertAction, AlertDescription } from '~/components/ui/alert';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
@@ -46,7 +48,6 @@ import {
 } from '~/data/records';
 import { getSourcePages } from '~/data/sources';
 import type { PhotoMarks } from '~/lib/photo-bands';
-import type { Crumb } from '~/lib/breadcrumbs';
 import { idParam } from '~/lib/route-params';
 import { type RecordKind, baptismLocations, recordStatuses, sexes } from '~/lib/record-kinds';
 import {
@@ -64,53 +65,12 @@ import { m } from '~/paraglide/messages.js';
 import { paths } from '~/router';
 
 // The record's date, by kind.
-const dateLabels: Record<RecordKind, () => string> = {
-  baptisms: m.records_col_baptised,
-  marriages: m.records_col_married,
-  deaths: m.records_col_died,
-  households: m.records_col_list_date,
-  taxpayers: m.records_col_list_date,
-};
-
-/**
- * Where the records list was, to return there after saving; or, with
- * `photo` (a photo's position in `source`), the source's page photo the
- * form was opened from.
- */
-export interface ListPlace {
-  kind?: string;
-  q?: string;
-  page?: string;
-  source?: string;
-  photo?: string;
-}
-
-/** Where the records list was, from a page's search params (or a crumb's query). */
-export const listPlaceOf = (search: ListPlace): ListPlace => ({
-  kind: search.kind,
-  q: search.q,
-  page: search.page,
-  source: search.source,
-});
-
 // The source's page photo a form was opened from, if any.
 const photoOf = (place: ListPlace) => {
   const source = idParam(place.source);
   const position = idParam(place.photo);
   return source && position ? { source, position } : null;
 };
-
-/** Where a record's own edit page returns to: the records list. */
-export function returnHref(place: ListPlace): string {
-  const { kind, q, page, source } = place;
-  return paths.records({ kind, q, page, source });
-}
-
-/** The breadcrumbs of a record's own edit page (`label`, its own step), from the records list. */
-export const recordFormCrumbs = (place: ListPlace, label: string): Crumb[] => [
-  { label: m.records_title(), href: returnHref(place) },
-  { label },
-];
 
 // What a new record's form starts from: empty, of the list's type, in the
 // source the list shows if any.
@@ -634,7 +594,7 @@ export default function RecordEditForm(props: {
                 </Show>
                 <DateInput
                   name="date"
-                  label={dateLabels[r.kind]()}
+                  label={recordDateLabels[r.kind]()}
                   value={r.date}
                   invalid={invalid('date')}
                 />

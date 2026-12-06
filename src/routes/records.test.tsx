@@ -403,6 +403,110 @@ vi.mock('~/data/records', async () => {
       if (id === 3) throw redirect('/sources/1/pages/2?record=3');
       return true;
     }, 'record-off-photo'),
+    // The record pages: Maria's baptism, on page 221об, the source's second
+    // photo; and a household.
+    getRecord: query(async (id: number) => {
+      const person = (
+        id: number,
+        role: string,
+        name: { ru: string | null; fi: string | null },
+        rest: object = {},
+      ) => ({
+        id,
+        role,
+        name,
+        sex: null,
+        birthDate: null,
+        deathDate: null,
+        origin: null,
+        age: null,
+        rank: null,
+        religion: null,
+        civilStatus: null,
+        residence: { asWritten: null, place: null },
+        birthplace: { asWritten: null, place: null },
+        relation: { asWritten: null, term: null },
+        hasWife: null,
+        note: null,
+        noteOriginal: null,
+        person: null,
+        ...rest,
+      });
+      const base = {
+        status: 'ok',
+        source: {
+          id: 1,
+          title: 'Губаницы: крещения',
+          archiveReference: 'ЦГИА СПб ф. 19 оп. 125',
+          language: 'ru',
+          parish: { ru: 'Губаницы', fi: 'Kupanitsa' },
+        },
+        death: null,
+        holding: null,
+      };
+      if (id === 2) {
+        return {
+          ...base,
+          id: 2,
+          kind: 'baptisms',
+          page: '221об',
+          photo: 2,
+          entryNo: '12а',
+          date: '1895-03-12',
+          place: { asWritten: 'Горка', place: ru('Горки') },
+          note: 'Восприемники: Пётр и Анна',
+          baptism: {
+            birthDate: '1895-03-10',
+            officiant: { asWritten: 'Берг', clergy: ru('Берг') },
+            location: 'church',
+            locationPlace: null,
+            emergencyDate: null,
+            multipleBirth: 2,
+            illegitimate: true,
+            stillborn: false,
+          },
+          people: [
+            person(
+              21,
+              'child',
+              { ru: 'Мария', fi: 'Maria' },
+              {
+                sex: 'female',
+                person: { id: 5, name: { ru: 'Мария', fi: 'Maria' } },
+              },
+            ),
+            person(22, 'mother', ru('Анна Иванова'), { origin: 'из Колпан' }),
+          ],
+        };
+      }
+      if (id === 401) {
+        return {
+          ...base,
+          id: 401,
+          kind: 'households',
+          page: null,
+          photo: null,
+          entryNo: null,
+          date: '1927',
+          place: { asWritten: null, place: ru('Горки') },
+          note: null,
+          baptism: null,
+          holding: { holdingNo: '7', estate: { asWritten: null, place: null }, tenant: null },
+          people: [
+            person(
+              41,
+              'member',
+              { ru: null, fi: 'Juho Varis' },
+              {
+                relation: { asWritten: 'Глава', term: { ru: 'Глава', fi: 'isäntä', en: 'Head' } },
+                birthDate: '1880-05-03',
+              },
+            ),
+          ],
+        };
+      }
+      return null;
+    }, 'record'),
     getRecordEdit: vi.fn(async (id: number) =>
       id === 2
         ? editing.record()
@@ -475,10 +579,11 @@ vi.mock('~/data/records', async () => {
 
 const renderAt = (url: string) => renderPage(url, { toasts: true });
 
-// The child column's names (bold, unlike the badges and buttons beside
-// them); English shows the Finnish form when there is one.
+// The child column's names, each its record's link (bold, unlike the
+// badges and buttons beside them); English shows the Finnish form when there
+// is one.
 const childNames = (container: HTMLElement) =>
-  [...container.querySelectorAll('tbody tr span.font-medium:not([data-slot])')].map(
+  [...container.querySelectorAll('tbody tr a.font-medium:not([data-slot])')].map(
     (el) => el.textContent,
   );
 
@@ -640,6 +745,91 @@ describe('/records', () => {
     renderAt('/records?q=zzz');
     expect(await screen.findByText('No records match “zzz”.')).toBeInTheDocument();
     expect(screen.getByRole('searchbox')).toHaveValue('zzz');
+  });
+});
+
+describe('/records/:id', () => {
+  test('shows all a record says, with its people, its source and its page photo', async () => {
+    renderAt('/records/2');
+    await screen.findByRole('heading', { level: 1, name: 'Maria' });
+    expect(screen.getByText('Baptisms · Baptised 12.03.1895 · No. 12а')).toBeInTheDocument();
+    // What sets it apart, as badges.
+    expect(screen.getByText('Twins')).toBeInTheDocument();
+    expect(screen.getByText('Out of wedlock')).toBeInTheDocument();
+    // The entry's facts, each under its label; a place as written when that differs.
+    const details = within(screen.getByRole('region', { name: 'Record' }));
+    const fact = (label: string) => details.getByText(label).nextElementSibling;
+    expect(fact('Born')).toHaveTextContent('10.03.1895');
+    expect(fact('Place of baptism')).toHaveTextContent('In church');
+    expect(fact('Baptised by')).toHaveTextContent('Берг');
+    expect(fact('Locality')).toHaveTextContent('Горки (In the source: Горка)');
+    expect(fact('Notes')).toHaveTextContent('Восприемники: Пётр и Анна');
+    // Each person, under their role; a linked one leads to their page.
+    const child = within(screen.getByRole('region', { name: 'Child' }));
+    expect(child.getByRole('link', { name: 'Maria' })).toHaveAttribute('href', '/people/5');
+    expect(child.getByText('Мария')).toBeInTheDocument();
+    const mother = within(screen.getByRole('region', { name: 'Mother' }));
+    expect(mother.getByText('Origin').nextElementSibling).toHaveTextContent('из Колпан');
+    // Its source, and the page's photo.
+    const source = within(screen.getByRole('region', { name: 'Source' }));
+    expect(source.getByRole('link', { name: 'Губаницы: крещения' })).toHaveAttribute(
+      'href',
+      '/sources/1',
+    );
+    expect(source.getByText('ЦГИА СПб ф. 19 оп. 125')).toBeInTheDocument();
+    expect(source.getByRole('link', { name: 'Page photo' })).toHaveAttribute(
+      'href',
+      '/sources/1/pages/2',
+    );
+    // Nothing to edit, but for admins.
+    expect(screen.queryByRole('link', { name: 'Edit record' })).toBeNull();
+  });
+
+  test('admins open its form; the breadcrumbs lead back to the list as it was', async () => {
+    me.current = { isAdmin: true };
+    renderAt(`/records/2?q=${encodeURIComponent('мария')}&page=2`);
+    await screen.findByRole('heading', { level: 1, name: 'Maria' });
+    expect(screen.getByRole('link', { name: 'Edit record' })).toHaveAttribute(
+      'href',
+      `/records/2/edit?q=${encodeURIComponent('мария')}&page=2`,
+    );
+    const crumbs = within(screen.getByRole('navigation', { name: 'Breadcrumbs' }));
+    expect(await crumbs.findByRole('link', { name: 'Records' })).toHaveAttribute(
+      'href',
+      `/records?q=${encodeURIComponent('мария')}&page=2`,
+    );
+    expect(crumbs.getByText('Maria')).toHaveAttribute('aria-current', 'page');
+  });
+
+  test("a household's people are a table, with how each belongs to it", async () => {
+    renderAt('/records/401');
+    await screen.findByRole('heading', { level: 1, name: 'Горки · 7' });
+    const people = within(screen.getByRole('region', { name: 'People' }));
+    const row = people.getByRole('row', { name: /Juho Varis/ });
+    expect(row).toHaveTextContent('Head');
+    expect(row).toHaveTextContent('03.05.1880');
+    // No page photo: the page has none.
+    expect(screen.queryByRole('link', { name: 'Page photo' })).toBeNull();
+  });
+
+  test('a record that is gone says so', async () => {
+    renderAt('/records/999');
+    expect(await screen.findByText('The record no longer exists.')).toBeInTheDocument();
+  });
+
+  test("the list's rows open their record, keeping the list's place, without diagnostics", async () => {
+    const { container } = renderAt(`/records?q=${encodeURIComponent('мария')}`);
+    await waitFor(() => expect(childNames(container)).toEqual(['Maria']));
+    const link = screen.getByRole('link', { name: 'Maria' });
+    expect(link).toHaveAttribute('href', `/records/2?q=${encodeURIComponent('мария')}`);
+    const { artifact } = await captureArtifact(
+      async () => {
+        fireEvent.click(link);
+        await screen.findByRole('heading', { level: 1, name: 'Maria' });
+      },
+      { scenario: 'record-view-open' },
+    );
+    expect(artifact).toHaveNoDiagnostics();
   });
 });
 

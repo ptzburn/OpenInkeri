@@ -115,6 +115,8 @@
   "records_kind_empty": "Tämän tyypin merkintöjä ei vielä ole.",
   "record_edit_open": "Muokkaa merkintää",
   "record_edit_title": "Merkinnän muokkaus",
+  "record_view_photo": "Sivun kuva",
+  "record_view_open": "Avaa merkintä",
   "record_edit_record": "Merkintä",
   "record_section_dates": "Syntymä ja kaste",
   "record_section_child": "Nro ja lapsi",

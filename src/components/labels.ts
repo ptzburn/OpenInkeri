@@ -26,6 +26,15 @@ export const recordKindLabels: Labels<RecordKind> = {
   taxpayers: m.records_kind_taxpayers,
 };
 
+/** What a record's own date is, by its kind. */
+export const recordDateLabels: Labels<RecordKind> = {
+  baptisms: m.records_col_baptised,
+  marriages: m.records_col_married,
+  deaths: m.records_col_died,
+  households: m.records_col_list_date,
+  taxpayers: m.records_col_list_date,
+};
+
 export const sourceLanguageLabels: Labels<SourceLanguage> = {
   ru: m.source_language_ru,
   fi: m.source_language_fi,
