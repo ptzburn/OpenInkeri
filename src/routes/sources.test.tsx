@@ -64,6 +64,17 @@ vi.mock('~/data/parishes', () => ({
     },
   ]),
 }));
+// A PDF's pages, without pdf.js: jsdom has no canvas to draw them on. A
+// test gives openPdf the pages a PDF has, or makes it refuse one.
+const { pdfs } = vi.hoisted(() => ({
+  pdfs: {
+    open: (_file: File): Promise<unknown> => Promise.reject(new Error('no PDFs in this test')),
+  },
+}));
+vi.mock('~/components/pdf-pages', async (original) => ({
+  ...(await original<typeof import('~/components/pdf-pages')>()),
+  openPdf: (file: File) => pdfs.open(file),
+}));
 // A source with its pages, as a router query, so an upload can revalidate it.
 const { sourcePages } = vi.hoisted(() => ({
   sourcePages: { reads: 0 },
@@ -639,6 +650,81 @@ describe('/sources/:id', () => {
     expect(init.method).toBe('POST');
     // The added photo's thumbnail is fetched with the source's pages.
     await waitFor(() => expect(sourcePages.reads).toBeGreaterThan(reads));
+  });
+
+  test('a PDF is its pages, in its order and unnumbered; each is drawn and sent as a photo', async () => {
+    me.current = { isAdmin: true };
+    renderAt('/sources/1');
+    await screen.findByRole('button', { name: 'Add photos' });
+    // A two-page PDF, and one pdf.js can't read.
+    const close = vi.fn();
+    const hash = (page: number) => String(page).repeat(64);
+    pdfs.open = async (file) => {
+      if (file.name === 'broken.pdf') throw new Error('Invalid PDF structure.');
+      return {
+        count: 2,
+        hash: async (page: number) => hash(page),
+        render: async (page: number) => new Blob([`page ${page}`], { type: 'image/jpeg' }),
+        close,
+      };
+    };
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => Response.json({ status: 'added', position: 1 }));
+    const file = (name: string, type: string) => new File([name], name, { type });
+    fireEvent.change(screen.getByLabelText('Add photos', { selector: 'input' }), {
+      target: {
+        files: [
+          file('register.pdf', 'application/pdf'),
+          file('1903 s. 1.jpg', 'image/jpeg'),
+          file('broken.pdf', 'application/pdf'),
+        ],
+      },
+    });
+    const list = await screen.findByRole('region', { name: 'Add photos' });
+    const rows = () => [...list.querySelectorAll('tbody tr')] as HTMLTableRowElement[];
+    expect(rows().map((r) => r.cells[0].textContent)).toEqual([
+      '1903 s. 1.jpg',
+      'broken.pdf',
+      'register.pdf, page 1',
+      'register.pdf, page 2',
+    ]);
+    // A PDF's pages come without numbers, to give them; the unreadable one says so.
+    expect(
+      rows().map((r) => (r.cells[1].querySelector('input') as HTMLInputElement).value),
+    ).toEqual(['1', '', '', '']);
+    expect(rows()[1].cells[2]).toHaveTextContent('This PDF can’t be read');
+    fireEvent.input(within(list).getByRole('textbox', { name: 'Page: register.pdf, page 2' }), {
+      target: { value: '2об' },
+    });
+
+    const { artifact } = await captureArtifact(
+      async () => {
+        fireEvent.click(within(list).getByRole('button', { name: 'Upload photos (3)' }));
+        await within(list).findByRole('status');
+      },
+      { scenario: 'page-photos-upload-pdf' },
+    );
+    expect(artifact).toHaveNoDiagnostics();
+    // Each page drawn as a JPEG and sent like a photo, under the PDF's
+    // name and the page, with the hash that makes a second upload skip it.
+    const sent = (fetch.mock.calls as [string, RequestInit][]).map(([url, init]) => {
+      const query = new URL(url, 'http://localhost').searchParams;
+      return {
+        name: query.get('name'),
+        label: query.get('label'),
+        hash: query.get('hash'),
+        type: (init.body as Blob).type,
+      };
+    });
+    expect(sent.slice(1)).toEqual([
+      { name: 'register.pdf, page 1', label: '', hash: hash(1), type: 'image/jpeg' },
+      { name: 'register.pdf, page 2', label: '2об', hash: hash(2), type: 'image/jpeg' },
+    ]);
+    expect(sent[0].name).toBe('1903 s. 1.jpg');
+    // Closing the list lets go of the PDF.
+    fireEvent.click(within(list).getByRole('button', { name: 'Close' }));
+    expect(close).toHaveBeenCalled();
   });
 
   test('admins remove a photo, told what happens to the records on its page', async () => {

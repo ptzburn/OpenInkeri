@@ -12,6 +12,7 @@ import FolderIcon from '~icons/ri/folder-add-line';
 import AddIcon from '~icons/ri/image-add-line';
 
 import { TableBox } from '~/components/list-page';
+import { type PdfPages, isPdf, openPdf, sha256 } from '~/components/pdf-pages';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent } from '~/components/ui/card';
 import { Input } from '~/components/ui/input';
@@ -33,13 +34,20 @@ type Status = 'waiting' | 'uploading' | 'added' | 'skipped' | 'failed';
 
 interface Row {
   id: number;
-  file: File;
+  /** What the list shows and the upload names it: the photo's file name, or the PDF's with its page. */
+  name: string;
+  /** A photo; or else a page (from 1) of a PDF, opened in `pdfs` under `pdf`. */
+  file?: File;
+  pdf?: { key: number; page: number };
   /** Its page as the register numbers it, as typed. */
   label: string;
   status: Status;
   /** Why it failed. */
   message?: string;
 }
+
+/** A PDF page pdf.js couldn't draw. */
+class PdfPageError extends Error {}
 
 const statusLabels: Record<Exclude<Status, 'failed'>, () => string> = {
   waiting: m.source_photos_waiting,
@@ -48,28 +56,34 @@ const statusLabels: Record<Exclude<Status, 'failed'>, () => string> = {
   skipped: m.source_photos_skipped,
 };
 
-// What a folder holds besides its photos (.DS_Store, Thumbs.db) stays out.
+// What a folder holds besides its photos and PDFs (.DS_Store, Thumbs.db)
+// stays out.
 const isPhoto = (file: File) =>
   file.type.startsWith('image/') || /\.(heic|heif|avif)$/i.test(file.name);
-
-async function sha256(file: File) {
-  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
 
 /**
  * An admin's adding of page photos to source `sourceId`, on its page: Add
  * photos and Add a folder pick them, listed in file-name order with the
- * page each name gives (~/lib/photos), which can be corrected; Upload sends
- * them one at a time (src/routes/api/sources/[id]/pages.ts), each added
- * after the source's last page as it lands, so its thumbnail shows. A
- * photo already in the source is skipped, so a folder added again after
- * an upload stopped (Stop, or leaving the page) picks up where it was.
- * Closing the tab while uploading asks first.
+ * page each name gives (~/lib/photos), which can be corrected. A PDF among
+ * them is its pages, in its own order and unnumbered (./pdf-pages.ts).
+ * Upload sends them one at a time (src/routes/api/sources/[id]/pages.ts),
+ * a PDF's page drawn as a photo when its turn comes, each added after the
+ * source's last page as it lands, so its thumbnail shows. A photo (or a
+ * PDF's page) already in the source is skipped, so a folder or a PDF added
+ * again after an upload stopped (Stop, or leaving the page) picks up where
+ * it was. Closing the tab while uploading asks first.
  */
 export default function PageUpload(props: { sourceId: number }) {
   const [rows, setRows] = createStore<Row[]>([]);
   const [running, setRunning] = createSignal(false, { name: 'page-upload-running' });
+  // Opening the PDFs just picked, to list their pages.
+  const [reading, setReading] = createSignal(false, { name: 'page-upload-reading' });
+  // The PDFs the list's pages are in, by key; closed when the list goes.
+  const pdfs = new Map<number, PdfPages>();
+  const closePdfs = () => {
+    for (const pdf of pdfs.values()) pdf.close();
+    pdfs.clear();
+  };
   // Asked to stop after the photo being sent: by Stop, or by leaving.
   let stopping = false;
   let nextId = 1;
@@ -85,7 +99,10 @@ export default function PageUpload(props: { sourceId: number }) {
   );
   const count = (status: Status) => rows.filter((r) => r.status === status).length;
 
-  onCleanup(() => (stopping = true));
+  onCleanup(() => {
+    stopping = true;
+    closePdfs();
+  });
   // Closing or reloading the tab mid-upload gets the browser's warning.
   createEffect(
     () => running(),
@@ -97,23 +114,58 @@ export default function PageUpload(props: { sourceId: number }) {
     },
   );
 
-  const choose = (input: HTMLInputElement) => {
+  const choose = async (input: HTMLInputElement) => {
     const files = [...(input.files ?? [])]
-      .filter(isPhoto)
+      .filter((file) => isPhoto(file) || isPdf(file))
       .sort((a, b) => byFileName(a.name, b.name));
-    input.value = ''; // the same photos can be chosen again
+    input.value = ''; // the same files can be chosen again
+    // Each PDF opened first, for its pages; one pdf.js can't read is a row
+    // that says so.
+    setReading(true);
+    const opened = new Map<File, PdfPages | null>();
+    for (const file of files.filter(isPdf)) {
+      opened.set(file, await openPdf(file).catch(() => null));
+    }
+    setReading(false);
     setRows((draft) => {
       // A finished list gives way to the new one.
-      if (!draft.some((r) => r.status === 'waiting')) draft.length = 0;
+      if (!draft.some((r) => r.status === 'waiting')) {
+        draft.length = 0;
+        closePdfs();
+      }
       for (const file of files) {
-        const tooLarge = file.size > PAGE_PHOTO_MAX_BYTES;
-        draft.push({
-          id: nextId++,
-          file,
-          label: pageLabelOf(file.name) ?? '',
-          status: tooLarge ? 'failed' : 'waiting',
-          message: tooLarge ? m.source_photo_too_large() : undefined,
-        });
+        const pdf = opened.get(file);
+        if (pdf === undefined) {
+          const tooLarge = file.size > PAGE_PHOTO_MAX_BYTES;
+          draft.push({
+            id: nextId++,
+            name: file.name,
+            file,
+            label: pageLabelOf(file.name) ?? '',
+            status: tooLarge ? 'failed' : 'waiting',
+            message: tooLarge ? m.source_photo_too_large() : undefined,
+          });
+        } else if (pdf === null) {
+          draft.push({
+            id: nextId++,
+            name: file.name,
+            label: '',
+            status: 'failed',
+            message: m.source_pdf_unreadable(),
+          });
+        } else {
+          const key = nextId++;
+          pdfs.set(key, pdf);
+          for (let page = 1; page <= pdf.count; page++) {
+            draft.push({
+              id: nextId++,
+              name: m.source_pdf_page({ file: file.name, page }),
+              pdf: { key, page },
+              label: '',
+              status: 'waiting',
+            });
+          }
+        }
       }
     });
   };
@@ -124,6 +176,16 @@ export default function PageUpload(props: { sourceId: number }) {
       if (row) Object.assign(row, change);
     });
 
+  // What a row uploads: the photo, or its PDF page drawn as one; and its hash.
+  const photoOf = async (row: Row): Promise<{ body: Blob; hash: string }> => {
+    if (row.file) return { body: row.file, hash: await sha256(await row.file.arrayBuffer()) };
+    const pdf = pdfs.get(row.pdf!.key)!;
+    const body = await pdf.render(row.pdf!.page).catch(() => {
+      throw new PdfPageError();
+    });
+    return { body, hash: await pdf.hash(row.pdf!.page) };
+  };
+
   const upload = async () => {
     stopping = false;
     setRunning(true);
@@ -132,21 +194,25 @@ export default function PageUpload(props: { sourceId: number }) {
       update(row.id, { status: 'uploading' });
       let result: PageUploadResult;
       try {
+        const photo = await photoOf(row);
         const response = await fetch(
           pageUploadUrl(props.sourceId, {
-            name: row.file.name,
+            name: row.name,
             label: row.label.trim() || null,
-            hash: await sha256(row.file),
+            hash: photo.hash,
           }),
           {
             method: 'POST',
-            body: row.file,
-            headers: { 'content-type': row.file.type || 'application/octet-stream' },
+            body: photo.body,
+            headers: { 'content-type': photo.body.type || 'application/octet-stream' },
           },
         );
         result = (await response.json()) as PageUploadResult;
-      } catch {
-        result = { status: 'refused', message: m.form_failed() };
+      } catch (error) {
+        result = {
+          status: 'refused',
+          message: error instanceof PdfPageError ? m.source_pdf_unreadable() : m.form_failed(),
+        };
       }
       if (result.status === 'refused') {
         update(row.id, { status: 'failed', message: result.message });
@@ -165,29 +231,36 @@ export default function PageUpload(props: { sourceId: number }) {
         <Button
           variant="outline"
           size="sm"
-          disabled={running()}
+          disabled={running() || reading()}
           onClick={() => photosInput?.click()}
         >
-          <AddIcon aria-hidden="true" />
+          <Show when={reading()} fallback={<AddIcon aria-hidden="true" />}>
+            <Spinner aria-hidden="true" />
+          </Show>
           {m.source_photos_add()}
         </Button>
         <Button
           variant="outline"
           size="sm"
-          disabled={running()}
+          disabled={running() || reading()}
           onClick={() => folderInput?.click()}
         >
           <FolderIcon aria-hidden="true" />
           {m.source_photos_add_folder()}
         </Button>
+        <Show when={reading()}>
+          <span role="status" class="self-center text-sm text-muted-foreground">
+            {m.source_pdf_reading()}
+          </span>
+        </Show>
         <input
           ref={(el) => (photosInput = el)}
           type="file"
-          accept="image/*,.heic,.heif"
+          accept="image/*,.heic,.heif,application/pdf,.pdf"
           multiple
           class="hidden"
           aria-label={m.source_photos_add()}
-          onChange={(event) => choose(event.currentTarget)}
+          onChange={(event) => void choose(event.currentTarget)}
         />
         <input
           ref={(el) => {
@@ -197,7 +270,7 @@ export default function PageUpload(props: { sourceId: number }) {
           type="file"
           class="hidden"
           aria-label={m.source_photos_add_folder()}
-          onChange={(event) => choose(event.currentTarget)}
+          onChange={(event) => void choose(event.currentTarget)}
         />
       </div>
       <Show when={rows.length}>
@@ -217,8 +290,8 @@ export default function PageUpload(props: { sourceId: number }) {
                   <For each={rows} keyed={(row) => row.id}>
                     {(row) => (
                       <TableRow>
-                        <TableCell class="max-w-64 truncate" title={row().file.name}>
-                          {row().file.name}
+                        <TableCell class="max-w-64 truncate" title={row().name}>
+                          {row().name}
                         </TableCell>
                         <TableCell>
                           <Input
@@ -226,7 +299,7 @@ export default function PageUpload(props: { sourceId: number }) {
                             value={row().label}
                             maxlength={FIELD_MAX.line}
                             disabled={row().status !== 'waiting'}
-                            aria-label={`${m.record_edit_page()}: ${row().file.name}`}
+                            aria-label={`${m.record_edit_page()}: ${row().name}`}
                             onInput={(event) =>
                               update(row().id, { label: event.currentTarget.value })
                             }
@@ -268,7 +341,10 @@ export default function PageUpload(props: { sourceId: number }) {
                   fallback={
                     <Button
                       variant="outline"
-                      onClick={() => setRows((draft) => void (draft.length = 0))}
+                      onClick={() => {
+                        setRows((draft) => void (draft.length = 0));
+                        closePdfs();
+                      }}
                     >
                       {finished() ? m.source_photos_close() : m.form_cancel()}
                     </Button>
