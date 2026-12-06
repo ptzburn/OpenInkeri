@@ -47,6 +47,8 @@ export default function MapPanel(props: {
   /** The sheet's handle's name, e.g. "Locality form". */
   sheet: string;
   hint?: string;
+  /** What the map's marks are, under the hint, smaller. */
+  legend?: string;
   /** Floating over the map below lg (the search), given its `class`. */
   top?: (topClass: string) => JSX.Element;
   /** Pinned to the sheet's top, under its handle. */
@@ -169,16 +171,19 @@ export default function MapPanel(props: {
           view). */}
       <Show when={props.hint}>
         {(hint) => (
-          <p
+          <div
             class={[
-              'pointer-events-none absolute z-1 max-w-sm rounded-lg border bg-background/80 px-3 py-1.5 text-xs text-muted-foreground shadow-sm backdrop-blur-sm',
+              'pointer-events-none absolute z-1 flex max-w-sm flex-col gap-0.5 rounded-lg border bg-background/80 px-3 py-2 shadow-sm backdrop-blur-sm',
               'max-lg:bottom-[calc(var(--sheet-height)+0.75rem)] max-lg:left-3 max-lg:right-3',
               snap() === 'full' || dragged() !== null ? 'max-lg:hidden' : '',
               'lg:top-3 lg:left-[calc(var(--container-md)+0.75rem)]',
             ]}
           >
-            {hint()}
-          </p>
+            <p class="text-sm font-medium">{hint()}</p>
+            <Show when={props.legend}>
+              {(legend) => <p class="text-xs text-muted-foreground">{legend()}</p>}
+            </Show>
+          </div>
         )}
       </Show>
       {/* The panel's column. Below lg it is nothing of its own (taps go

@@ -45,7 +45,7 @@ export const route = defineFileRoute('/places/parishes/', {
 });
 
 // The villages list narrowed to a parish.
-const villagesOf = (parish: ParishRow) => paths.places.villages({ parish: String(parish.id) });
+const villagesOf = (parish: ParishRow) => paths({ parish: String(parish.id) });
 
 // A parish whose name in either language contains the search (folded: case, ё = е).
 const matches = (parish: ParishRow, folded: string) =>

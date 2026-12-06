@@ -15,7 +15,7 @@ import type { Crumbs } from '~/lib/breadcrumbs';
 // others home). The list's ?q= and ?parish= ride along, so saving or
 // cancelling returns to the same list.
 const crumbs: Crumbs = ({ query }) => [
-  { label: m.villages_title(), href: paths.places.villages(villageListPlaceOf(query)) },
+  { label: m.villages_title(), href: paths(villageListPlaceOf(query)) },
   { label: m.place_edit_title() },
 ];
 
@@ -35,7 +35,7 @@ export const route = defineFileRoute('/places/villages/:id/edit', {
 export default function EditVillage(props: RouteProps<'/places/villages/:id/edit'>) {
   const [search] = useSearchParams(paths.places.villages);
   const listPlace = () => villageListPlaceOf(search);
-  const listHref = () => paths.places.villages(listPlace());
+  const listHref = () => paths(listPlace());
 
   return (
     <MapPage title={m.place_edit_title()}>

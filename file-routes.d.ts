@@ -35,6 +35,54 @@ declare module "virtual:file-routes" {
   /** The flat route manifest, in scan order. */
   const routes: readonly [
     {
+      path: "/(map)";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/(map)"), Extract<"default", keyof typeof import("./src/routes/(map)")>>>;
+      $$route?: undefined;
+    },
+    {
+      path: "/(map)/";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/(map)/index"), Extract<"default", keyof typeof import("./src/routes/(map)/index")>>>;
+      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/(map)/index"), Extract<"route", keyof typeof import("./src/routes/(map)/index")>>>;
+    },
+    {
+      path: "/(map)/places/parishes/:id/edit";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/(map)/places/parishes/[id]/edit"), Extract<"default", keyof typeof import("./src/routes/(map)/places/parishes/[id]/edit")>>>;
+      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/(map)/places/parishes/[id]/edit"), Extract<"route", keyof typeof import("./src/routes/(map)/places/parishes/[id]/edit")>>>;
+    },
+    {
+      path: "/(map)/places/parishes/";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/(map)/places/parishes/index"), Extract<"default", keyof typeof import("./src/routes/(map)/places/parishes/index")>>>;
+      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/(map)/places/parishes/index"), Extract<"route", keyof typeof import("./src/routes/(map)/places/parishes/index")>>>;
+    },
+    {
+      path: "/(map)/places/parishes/new";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/(map)/places/parishes/new"), Extract<"default", keyof typeof import("./src/routes/(map)/places/parishes/new")>>>;
+      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/(map)/places/parishes/new"), Extract<"route", keyof typeof import("./src/routes/(map)/places/parishes/new")>>>;
+    },
+    {
+      path: "/(map)/places/villages/:id/edit";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/(map)/places/villages/[id]/edit"), Extract<"default", keyof typeof import("./src/routes/(map)/places/villages/[id]/edit")>>>;
+      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/(map)/places/villages/[id]/edit"), Extract<"route", keyof typeof import("./src/routes/(map)/places/villages/[id]/edit")>>>;
+    },
+    {
+      path: "/(map)/places/villages/";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/(map)/places/villages/index"), Extract<"default", keyof typeof import("./src/routes/(map)/places/villages/index")>>>;
+      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/(map)/places/villages/index"), Extract<"route", keyof typeof import("./src/routes/(map)/places/villages/index")>>>;
+    },
+    {
+      path: "/(map)/places/villages/new";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/(map)/places/villages/new"), Extract<"default", keyof typeof import("./src/routes/(map)/places/villages/new")>>>;
+      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/(map)/places/villages/new"), Extract<"route", keyof typeof import("./src/routes/(map)/places/villages/new")>>>;
+    },
+    {
       path: "/*404";
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/[...404]"), Extract<"default", keyof typeof import("./src/routes/[...404]")>>>;
@@ -68,12 +116,6 @@ declare module "virtual:file-routes" {
       $$route?: undefined;
     },
     {
-      path: "/";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/index"), Extract<"default", keyof typeof import("./src/routes/index")>>>;
-      $$route?: undefined;
-    },
-    {
       path: "/people/:id/edit";
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/people/[id]/edit"), Extract<"default", keyof typeof import("./src/routes/people/[id]/edit")>>>;
@@ -96,48 +138,6 @@ declare module "virtual:file-routes" {
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/people/link/[persona]"), Extract<"default", keyof typeof import("./src/routes/people/link/[persona]")>>>;
       $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/people/link/[persona]"), Extract<"route", keyof typeof import("./src/routes/people/link/[persona]")>>>;
-    },
-    {
-      path: "/places";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/places"), Extract<"default", keyof typeof import("./src/routes/places")>>>;
-      $$route?: undefined;
-    },
-    {
-      path: "/places/parishes/:id/edit";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/places/parishes/[id]/edit"), Extract<"default", keyof typeof import("./src/routes/places/parishes/[id]/edit")>>>;
-      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/places/parishes/[id]/edit"), Extract<"route", keyof typeof import("./src/routes/places/parishes/[id]/edit")>>>;
-    },
-    {
-      path: "/places/parishes/";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/places/parishes/index"), Extract<"default", keyof typeof import("./src/routes/places/parishes/index")>>>;
-      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/places/parishes/index"), Extract<"route", keyof typeof import("./src/routes/places/parishes/index")>>>;
-    },
-    {
-      path: "/places/parishes/new";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/places/parishes/new"), Extract<"default", keyof typeof import("./src/routes/places/parishes/new")>>>;
-      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/places/parishes/new"), Extract<"route", keyof typeof import("./src/routes/places/parishes/new")>>>;
-    },
-    {
-      path: "/places/villages/:id/edit";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/places/villages/[id]/edit"), Extract<"default", keyof typeof import("./src/routes/places/villages/[id]/edit")>>>;
-      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/places/villages/[id]/edit"), Extract<"route", keyof typeof import("./src/routes/places/villages/[id]/edit")>>>;
-    },
-    {
-      path: "/places/villages/";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/places/villages/index"), Extract<"default", keyof typeof import("./src/routes/places/villages/index")>>>;
-      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/places/villages/index"), Extract<"route", keyof typeof import("./src/routes/places/villages/index")>>>;
-    },
-    {
-      path: "/places/villages/new";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/places/villages/new"), Extract<"default", keyof typeof import("./src/routes/places/villages/new")>>>;
-      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/places/villages/new"), Extract<"route", keyof typeof import("./src/routes/places/villages/new")>>>;
     },
     {
       path: "/records/:id/edit";
@@ -217,20 +217,77 @@ declare module "virtual:file-routes" {
   /** The page entries, nested by path with grouping segments stripped. */
   export const pageRoutes: readonly [
     {
-      path: "/";
-      id: "/";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/index"), Extract<"default", keyof typeof import("./src/routes/index")>>>;
-      $$route?: undefined;
-      children?: undefined;
-    },
-    {
       path: "/*404";
       id: "/*404";
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/[...404]"), Extract<"default", keyof typeof import("./src/routes/[...404]")>>>;
       $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/[...404]"), Extract<"route", keyof typeof import("./src/routes/[...404]")>>>;
       children?: undefined;
+    },
+    {
+      path: "/";
+      id: "/(map)";
+      page: true;
+      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/(map)"), Extract<"default", keyof typeof import("./src/routes/(map)")>>>;
+      $$route?: undefined;
+      children: readonly [
+        {
+          path: "/";
+          id: "/";
+          page: true;
+          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/(map)/index"), Extract<"default", keyof typeof import("./src/routes/(map)/index")>>>;
+          $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/(map)/index"), Extract<"route", keyof typeof import("./src/routes/(map)/index")>>>;
+          children?: undefined;
+        },
+        {
+          path: "/places/parishes/";
+          id: "/places/parishes/";
+          page: true;
+          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/(map)/places/parishes/index"), Extract<"default", keyof typeof import("./src/routes/(map)/places/parishes/index")>>>;
+          $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/(map)/places/parishes/index"), Extract<"route", keyof typeof import("./src/routes/(map)/places/parishes/index")>>>;
+          children?: undefined;
+        },
+        {
+          path: "/places/villages/";
+          id: "/places/villages/";
+          page: true;
+          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/(map)/places/villages/index"), Extract<"default", keyof typeof import("./src/routes/(map)/places/villages/index")>>>;
+          $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/(map)/places/villages/index"), Extract<"route", keyof typeof import("./src/routes/(map)/places/villages/index")>>>;
+          children?: undefined;
+        },
+        {
+          path: "/places/parishes/new";
+          id: "/places/parishes/new";
+          page: true;
+          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/(map)/places/parishes/new"), Extract<"default", keyof typeof import("./src/routes/(map)/places/parishes/new")>>>;
+          $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/(map)/places/parishes/new"), Extract<"route", keyof typeof import("./src/routes/(map)/places/parishes/new")>>>;
+          children?: undefined;
+        },
+        {
+          path: "/places/villages/new";
+          id: "/places/villages/new";
+          page: true;
+          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/(map)/places/villages/new"), Extract<"default", keyof typeof import("./src/routes/(map)/places/villages/new")>>>;
+          $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/(map)/places/villages/new"), Extract<"route", keyof typeof import("./src/routes/(map)/places/villages/new")>>>;
+          children?: undefined;
+        },
+        {
+          path: "/places/parishes/:id/edit";
+          id: "/places/parishes/:id/edit";
+          page: true;
+          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/(map)/places/parishes/[id]/edit"), Extract<"default", keyof typeof import("./src/routes/(map)/places/parishes/[id]/edit")>>>;
+          $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/(map)/places/parishes/[id]/edit"), Extract<"route", keyof typeof import("./src/routes/(map)/places/parishes/[id]/edit")>>>;
+          children?: undefined;
+        },
+        {
+          path: "/places/villages/:id/edit";
+          id: "/places/villages/:id/edit";
+          page: true;
+          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/(map)/places/villages/[id]/edit"), Extract<"default", keyof typeof import("./src/routes/(map)/places/villages/[id]/edit")>>>;
+          $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/(map)/places/villages/[id]/edit"), Extract<"route", keyof typeof import("./src/routes/(map)/places/villages/[id]/edit")>>>;
+          children?: undefined;
+        }
+      ];
     },
     {
       path: "/users";
@@ -253,63 +310,6 @@ declare module "virtual:file-routes" {
           page: true;
           $component: FileRouteLazyRef<Pick<typeof import("./src/routes/users/[id]"), Extract<"default", keyof typeof import("./src/routes/users/[id]")>>>;
           $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/users/[id]"), Extract<"route", keyof typeof import("./src/routes/users/[id]")>>>;
-          children?: undefined;
-        }
-      ];
-    },
-    {
-      path: "/places";
-      id: "/places";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/places"), Extract<"default", keyof typeof import("./src/routes/places")>>>;
-      $$route?: undefined;
-      children: readonly [
-        {
-          path: "/parishes/";
-          id: "/parishes/";
-          page: true;
-          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/places/parishes/index"), Extract<"default", keyof typeof import("./src/routes/places/parishes/index")>>>;
-          $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/places/parishes/index"), Extract<"route", keyof typeof import("./src/routes/places/parishes/index")>>>;
-          children?: undefined;
-        },
-        {
-          path: "/villages/";
-          id: "/villages/";
-          page: true;
-          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/places/villages/index"), Extract<"default", keyof typeof import("./src/routes/places/villages/index")>>>;
-          $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/places/villages/index"), Extract<"route", keyof typeof import("./src/routes/places/villages/index")>>>;
-          children?: undefined;
-        },
-        {
-          path: "/parishes/new";
-          id: "/parishes/new";
-          page: true;
-          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/places/parishes/new"), Extract<"default", keyof typeof import("./src/routes/places/parishes/new")>>>;
-          $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/places/parishes/new"), Extract<"route", keyof typeof import("./src/routes/places/parishes/new")>>>;
-          children?: undefined;
-        },
-        {
-          path: "/villages/new";
-          id: "/villages/new";
-          page: true;
-          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/places/villages/new"), Extract<"default", keyof typeof import("./src/routes/places/villages/new")>>>;
-          $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/places/villages/new"), Extract<"route", keyof typeof import("./src/routes/places/villages/new")>>>;
-          children?: undefined;
-        },
-        {
-          path: "/parishes/:id/edit";
-          id: "/parishes/:id/edit";
-          page: true;
-          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/places/parishes/[id]/edit"), Extract<"default", keyof typeof import("./src/routes/places/parishes/[id]/edit")>>>;
-          $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/places/parishes/[id]/edit"), Extract<"route", keyof typeof import("./src/routes/places/parishes/[id]/edit")>>>;
-          children?: undefined;
-        },
-        {
-          path: "/villages/:id/edit";
-          id: "/villages/:id/edit";
-          page: true;
-          $component: FileRouteLazyRef<Pick<typeof import("./src/routes/places/villages/[id]/edit"), Extract<"default", keyof typeof import("./src/routes/places/villages/[id]/edit")>>>;
-          $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/places/villages/[id]/edit"), Extract<"route", keyof typeof import("./src/routes/places/villages/[id]/edit")>>>;
           children?: undefined;
         }
       ];

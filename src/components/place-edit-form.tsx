@@ -213,7 +213,8 @@ export default function PlaceEditForm(props: {
             title={props.title}
             sheet={m.place_edit_sheet()}
             form="place-form"
-            hint={`${m.place_edit_map_hint()} ${m.place_edit_map_legend()}`}
+            hint={m.place_edit_map_hint()}
+            legend={m.place_edit_map_legend()}
             onFound={fill}
             error={error()}
             cancelHref={props.cancelHref}
