@@ -299,6 +299,206 @@ export const getPageRecords = query(async (sourceId: number, label: string) => {
   };
 }, 'page-records');
 
+// --- Reading one record ----------------------------------------------------------
+
+// Spelled out, as the edit page's are (see RecordEditData): the record's
+// page uses it in its crumbs, which feed the routes' types.
+
+/** A place as a record writes it, and the locality it was linked to, if any. */
+export interface RecordPlace {
+  asWritten: string | null;
+  place: Names | null;
+}
+
+/** A term (a relation, a cause of death) in each language. */
+export interface RecordTerm {
+  ru: string;
+  fi: string | null;
+  en: string | null;
+}
+
+/** One person a record names, with everything it says about them. */
+export interface RecordViewPerson {
+  id: number;
+  role: PersonaRole;
+  name: { ru: string | null; fi: string | null };
+  sex: Sex | null;
+  birthDate: string | null;
+  deathDate: string | null;
+  origin: string | null;
+  age: string | null;
+  rank: string | null;
+  religion: string | null;
+  civilStatus: string | null;
+  residence: RecordPlace;
+  birthplace: RecordPlace;
+  /** How they belong to a household or farm. */
+  relation: { asWritten: string | null; term: RecordTerm | null };
+  hasWife: boolean | null;
+  note: string | null;
+  noteOriginal: string | null;
+  /** The person this mention is linked to. */
+  person: { id: number; name: { ru: string | null; fi: string | null } } | null;
+}
+
+/** One record as its page shows it to anyone signed in: all it says, nothing to edit. */
+export interface RecordViewData {
+  id: number;
+  kind: RecordKind;
+  status: (typeof recordStatuses)[number];
+  source: {
+    id: number;
+    title: string;
+    archiveReference: string | null;
+    language: string | null;
+    parish: Names | null;
+  };
+  /** The page as the source numbers it ("221об"). */
+  page: string | null;
+  /** Its page's photo, by position among the source's, when there is one. */
+  photo: number | null;
+  /** The entry's number as the register gives it. */
+  entryNo: string | null;
+  /** Baptised, married, died, or the list's date. */
+  date: string | null;
+  /** Where the people lived; for a death, where it happened. */
+  place: RecordPlace;
+  note: string | null;
+  baptism: {
+    birthDate: string | null;
+    officiant: { asWritten: string | null; clergy: Names | null };
+    location: BaptismLocation | null;
+    locationPlace: Names | null;
+    emergencyDate: string | null;
+    multipleBirth: number | null;
+    illegitimate: boolean;
+    stillborn: boolean;
+  } | null;
+  death: {
+    burialDate: string | null;
+    burialPlace: string | null;
+    cause: { asWritten: string | null; term: RecordTerm | null };
+    stillborn: boolean;
+  } | null;
+  holding: { holdingNo: string | null; estate: RecordPlace; tenant: string | null } | null;
+  /** Everyone it names: a register's roles in their order, then the rest; a list's people in order. */
+  people: RecordViewPerson[];
+}
+
+const placeNames = { columns: { nameRu: true, nameFi: true } } as const;
+const termNames = { columns: { ru: true, fi: true, en: true } } as const;
+
+/**
+ * One record with all it says, for its read-only page, or null when there
+ * is none. Signed-in users, as for the list.
+ */
+export const getRecord = query(async (id: number): Promise<RecordViewData | null> => {
+  'use server';
+  signedIn();
+  const found = await db.query.record.findFirst({
+    where: { id: v.parse(rowId, id) },
+    columns: {
+      id: true,
+      sourceId: true,
+      page: true,
+      entryNo: true,
+      status: true,
+      date: true,
+      placeText: true,
+      note: true,
+    },
+    with: {
+      source: {
+        columns: { title: true, kind: true, language: true, archiveReference: true },
+        with: { parish: placeNames },
+      },
+      place: placeNames,
+      baptism: { with: { officiant: placeNames, locationPlace: placeNames } },
+      death: { with: { cause: termNames } },
+      holding: { with: { estate: placeNames } },
+      personas: {
+        columns: { ...personaColumns, personId: false },
+        with: {
+          person: { columns: { id: true, nameRu: true, nameFi: true } },
+          residence: placeNames,
+          birthplace: placeNames,
+          relation: termNames,
+        },
+        orderBy: { id: 'asc' },
+      },
+    },
+  });
+  if (!found) return null;
+  const kind = found.source.kind;
+  // A register's roles in their form's order, then any others (a lay
+  // baptizer); a list's people as listed.
+  const order: readonly PersonaRole[] = isListKind(kind) ? [] : editedRoles[kind];
+  const rank = (role: PersonaRole) => (order.includes(role) ? order.indexOf(role) : order.length);
+  const people = [...found.personas]
+    .sort((a, b) => rank(a.role) - rank(b.role))
+    .map((p): RecordViewPerson => ({
+      id: p.id,
+      role: p.role,
+      name: { ru: p.nameRu, fi: p.nameFi },
+      sex: p.sex,
+      birthDate: p.birthDate,
+      deathDate: p.deathDate,
+      origin: p.origin,
+      age: p.ageText,
+      rank: p.rankText,
+      religion: p.religionText,
+      civilStatus: p.civilStatusText,
+      residence: { asWritten: p.residenceText, place: namesOf(p.residence) },
+      birthplace: { asWritten: p.birthplaceText, place: namesOf(p.birthplace) },
+      relation: { asWritten: p.relationText, term: p.relation },
+      hasWife: p.hasWife,
+      note: p.note,
+      noteOriginal: p.noteOriginal,
+      person: p.person ? { id: p.person.id, name: namesOf(p.person) } : null,
+    }));
+  const { baptism, death, holding } = found;
+  return {
+    id: found.id,
+    kind,
+    status: found.status,
+    source: {
+      id: found.sourceId,
+      title: found.source.title,
+      archiveReference: found.source.archiveReference,
+      language: found.source.language,
+      parish: namesOf(found.source.parish),
+    },
+    page: found.page,
+    photo: await photoOfPage(found.sourceId, found.page),
+    entryNo: found.entryNo,
+    date: found.date,
+    place: { asWritten: found.placeText, place: namesOf(found.place) },
+    note: found.note,
+    baptism: baptism && {
+      birthDate: baptism.birthDate,
+      officiant: { asWritten: baptism.officiantText, clergy: namesOf(baptism.officiant) },
+      location: baptism.location,
+      locationPlace: namesOf(baptism.locationPlace),
+      emergencyDate: baptism.emergencyDate,
+      multipleBirth: baptism.multipleBirth,
+      illegitimate: baptism.illegitimate,
+      stillborn: baptism.stillborn,
+    },
+    death: death && {
+      burialDate: death.burialDate,
+      burialPlace: death.burialPlaceText,
+      cause: { asWritten: death.causeText, term: death.cause },
+      stillborn: death.stillborn,
+    },
+    holding: holding && {
+      holdingNo: holding.holdingNo,
+      estate: { asWritten: holding.estateText, place: namesOf(holding.estate) },
+      tenant: holding.tenantText,
+    },
+    people,
+  };
+}, 'record');
+
 // --- Editing a record --------------------------------------------------------------
 
 // The read functions' results, spelled out: the edit page's types feed the

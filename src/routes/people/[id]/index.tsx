@@ -32,8 +32,8 @@ import { paths } from '~/router';
 import type { Crumbs } from '~/lib/breadcrumbs';
 
 // Signed-in users only: getPerson redirects a signed-out visitor to sign-in.
-// Admins also get Edit, each mention's record and Unlink, and the possible
-// mentions to link; the server functions check the role again, so this only
+// Each mention opens its record's page. Admins also get Edit, Unlink, and
+// the possible mentions to link; the server functions check the role again, so this only
 // decides what is offered.
 // The person's name, from the query the page reads.
 const crumbs: Crumbs = async ({ params }) => {
@@ -147,16 +147,16 @@ export default function Person(props: RouteProps<'/people/:id/'>) {
                       <For each={p().mentions} keyed={(mention) => mention.personaId}>
                         {(mention) => (
                           <MentionRow mention={mention()}>
-                            <Show when={canEdit()}>
-                              <ItemActions class="ml-auto gap-1">
-                                <Button
-                                  as="a"
-                                  href={paths.records(mention().recordId).edit()}
-                                  variant="ghost"
-                                  size="sm"
-                                >
-                                  {m.person_open_record()}
-                                </Button>
+                            <ItemActions class="ml-auto gap-1">
+                              <Button
+                                as="a"
+                                href={paths.records(mention().recordId)()}
+                                variant="ghost"
+                                size="sm"
+                              >
+                                {m.person_open_record()}
+                              </Button>
+                              <Show when={canEdit()}>
                                 <form method="post" action={unlinkPersona} class="group">
                                   <input type="hidden" name="persona" value={mention().personaId} />
                                   <input type="hidden" name="person" value={p().id} />
@@ -164,8 +164,8 @@ export default function Person(props: RouteProps<'/people/:id/'>) {
                                     {m.person_unlink()}
                                   </Button>
                                 </form>
-                              </ItemActions>
-                            </Show>
+                              </Show>
+                            </ItemActions>
                           </MentionRow>
                         )}
                       </For>
@@ -325,7 +325,7 @@ function SuggestionRow(props: { suggestion: PersonSuggestion; personId: number }
         </For>
         <Button
           as="a"
-          href={paths.records(props.suggestion.mention.recordId).edit()}
+          href={paths.records(props.suggestion.mention.recordId)()}
           variant="ghost"
           size="sm"
         >

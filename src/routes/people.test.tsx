@@ -235,6 +235,11 @@ describe('a person', () => {
     expect(rows[1]).toHaveTextContent('Bride · Marriages');
     expect(screen.queryByRole('link', { name: 'Edit person' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Unlink' })).toBeNull();
+    // Everyone opens a mention's record, on its read-only page.
+    expect(within(mentions).getAllByRole('link', { name: 'Record' })[0]).toHaveAttribute(
+      'href',
+      '/records/2',
+    );
   });
 
   test('an admin can open a mention’s record and unlink it', async () => {
@@ -247,7 +252,7 @@ describe('a person', () => {
     );
     expect(screen.getAllByRole('link', { name: 'Record' })[0]).toHaveAttribute(
       'href',
-      '/records/2/edit',
+      '/records/2',
     );
     fireEvent.click(screen.getAllByRole('button', { name: 'Unlink' })[1]);
     await waitFor(() => expect(people.unlinked).toHaveLength(1));
