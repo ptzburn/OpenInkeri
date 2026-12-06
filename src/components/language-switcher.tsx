@@ -1,6 +1,7 @@
 import { For } from 'solid-js';
 import TranslateIcon from '~icons/ri/translate-2';
 
+import { ResponsiveMenu, ResponsiveMenuItem } from '~/components/responsive-menu';
 import { m } from '~/paraglide/messages.js';
 import { type Locale, getLocale, locales, setLocale } from '~/paraglide/runtime.js';
 
@@ -11,42 +12,27 @@ function autonym(locale: Locale) {
   return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
 }
 
-// daisyUI's popover dropdown, anchored to its button. setLocale writes the
-// PARAGLIDE_LOCALE cookie and reloads, so the server renders the page in the
-// new language; nothing on the page has to react to the change.
+// The header's language menu (a dropdown, or a drawer on a phone). setLocale
+// writes the PARAGLIDE_LOCALE cookie and reloads, so the server renders the
+// page in the new language; nothing on the page has to react to the change.
 export default function LanguageSwitcher() {
   return (
-    <>
-      <button
-        type="button"
-        class="btn btn-circle btn-ghost [anchor-name:--language-menu]"
-        popovertarget="language-menu"
-        title={m.sidebar_language()}
-        aria-label={m.sidebar_language()}
-      >
-        <TranslateIcon class="size-6" aria-hidden="true" />
-      </button>
-      <ul
-        id="language-menu"
-        popover
-        class="dropdown dropdown-end menu w-40 rounded-box bg-base-100 shadow-sm [position-anchor:--language-menu]"
-      >
-        <For each={locales}>
-          {(locale) => (
-            <li>
-              <button
-                type="button"
-                lang={locale}
-                class={{ 'menu-active': locale === getLocale() }}
-                aria-current={locale === getLocale() ? 'true' : undefined}
-                onClick={() => void setLocale(locale)}
-              >
-                {autonym(locale)}
-              </button>
-            </li>
-          )}
-        </For>
-      </ul>
-    </>
+    <ResponsiveMenu
+      label={m.sidebar_language()}
+      icon={<TranslateIcon aria-hidden="true" />}
+      contentClass="w-40"
+    >
+      <For each={locales}>
+        {(locale) => (
+          <ResponsiveMenuItem
+            lang={locale}
+            current={locale === getLocale()}
+            onSelect={() => void setLocale(locale)}
+          >
+            {autonym(locale)}
+          </ResponsiveMenuItem>
+        )}
+      </For>
+    </ResponsiveMenu>
   );
 }

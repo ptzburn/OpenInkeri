@@ -15,6 +15,7 @@ import ListPage, {
   useCanEdit,
   useListBusy,
 } from '~/components/list-page';
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { type SourceRow, getSources } from '~/data/sources';
 import { m } from '~/paraglide/messages.js';
 import { paths } from '~/router';
@@ -48,20 +49,20 @@ export default function Sources() {
     >
       <ListBody busy={busy()} count={list()?.length} empty={m.sources_empty()}>
         <TableBox>
-          <thead>
-            <tr>
-              <th>{m.sources_col_title()}</th>
-              <th>{m.sources_col_kind()}</th>
-              <th>{m.sources_col_parish()}</th>
-              <th>{m.sources_col_years()}</th>
-              <th>{m.sources_col_language()}</th>
-              <th class="text-right">{m.sources_col_records()}</th>
-              <th class="text-right">{m.sources_col_pages()}</th>
-              <th>{m.form_note()}</th>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{m.sources_col_title()}</TableHead>
+              <TableHead>{m.sources_col_kind()}</TableHead>
+              <TableHead>{m.sources_col_parish()}</TableHead>
+              <TableHead>{m.sources_col_years()}</TableHead>
+              <TableHead>{m.sources_col_language()}</TableHead>
+              <TableHead class="text-right">{m.sources_col_records()}</TableHead>
+              <TableHead class="text-right">{m.sources_col_pages()}</TableHead>
+              <TableHead>{m.form_note()}</TableHead>
               <ActionsHeader when={canEdit()} />
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             <For each={list() ?? []} keyed={(source) => source.id}>
               {(source) => (
                 <SourceTableRow
@@ -71,7 +72,7 @@ export default function Sources() {
                 />
               )}
             </For>
-          </tbody>
+          </TableBody>
         </TableBox>
       </ListBody>
     </ListPage>
@@ -99,33 +100,36 @@ function SourceTableRow(props: { source: SourceRow; canEdit: boolean; editHref?:
     navigate(sourceHref());
   };
   return (
-    <tr class="cursor-pointer hover:bg-base-200" onClick={open}>
-      <td>
-        <a href={sourceHref()} class="link font-medium link-hover">
+    <TableRow class="cursor-pointer" onClick={open}>
+      <TableCell class="min-w-56 whitespace-normal">
+        <a href={sourceHref()} class="font-medium underline-offset-4 hover:underline">
           {props.source.title}
         </a>
         <Show when={props.source.archiveReference}>
-          {(reference) => <span class="block text-xs text-base-content/60">{reference()}</span>}
+          {(reference) => <span class="block text-xs text-muted-foreground">{reference()}</span>}
         </Show>
-      </td>
-      <td class="whitespace-nowrap">{recordKindLabels[props.source.kind]()}</td>
-      <td>{localName(props.source.parish)}</td>
-      <td class="whitespace-nowrap tabular-nums">
+      </TableCell>
+      <TableCell>{recordKindLabels[props.source.kind]()}</TableCell>
+      <TableCell>{localName(props.source.parish)}</TableCell>
+      <TableCell class="tabular-nums">
         {yearSpan(props.source.yearFrom, props.source.yearTo)}
-      </td>
-      <td>{languageName(props.source.language)}</td>
-      <td class="text-right tabular-nums">
+      </TableCell>
+      <TableCell>{languageName(props.source.language)}</TableCell>
+      <TableCell class="text-right tabular-nums">
         <Show when={props.source.records} fallback={0}>
-          <a href={recordsHref()} class="link">
+          <a href={recordsHref()} class="underline underline-offset-4 hover:text-muted-foreground">
             {props.source.records}
           </a>
         </Show>
-      </td>
-      <td class="text-right tabular-nums">{props.source.pages}</td>
-      <td class="max-w-64 truncate text-base-content/70" title={props.source.note ?? undefined}>
+      </TableCell>
+      <TableCell class="text-right tabular-nums">{props.source.pages}</TableCell>
+      <TableCell
+        class="max-w-64 truncate text-muted-foreground"
+        title={props.source.note ?? undefined}
+      >
         {props.source.note}
-      </td>
+      </TableCell>
       <EditLinkCell href={props.editHref} label={m.source_edit_open()} />
-    </tr>
+    </TableRow>
   );
 }

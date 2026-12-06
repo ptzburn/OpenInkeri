@@ -37,7 +37,8 @@ export default defineConfig({
   // `vite build` emits client assets to dist/client and the request handler
   // to dist/server, which the Cloudflare plugin deploys as the Worker.
   plugins: lazyPlugins(() => [
-    // Tailwind v4 + DaisyUI: configured from CSS (src/app.css), no JS config file.
+    // Tailwind v4: configured from CSS (src/app.css), no JS config file; the UI
+    // components are shadcn-solidjs's, in src/components/ui (components.json).
     tailwindcss(),
     // `import GitHub from '~icons/ri/github-fill'` becomes a Solid
     // component (types: src/icons.d.ts). Each collection is an

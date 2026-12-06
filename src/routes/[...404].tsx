@@ -2,7 +2,17 @@ import { Title } from '@solidjs/meta';
 import type { RouteDefinition } from '@solidjs/router';
 import { httpStatus } from '@solidjs/web';
 import { env } from 'virtual:solid-env/client';
+import CompassIcon from '~icons/ri/compass-3-line';
 
+import { Button } from '~/components/ui/button';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '~/components/ui/empty';
 import { m } from '~/paraglide/messages.js';
 import { paths } from '~/router';
 
@@ -13,15 +23,27 @@ export const route = {
   preload: () => httpStatus(404),
 } satisfies RouteDefinition;
 
+// shadcn's empty state: what happened, and the way home.
 export default function NotFound() {
   return (
-    <main class="mx-auto w-full max-w-3xl px-4 py-12 text-center">
+    <main class="flex flex-1 p-4 md:p-6">
       <Title>{`${m.not_found_title()} - ${env.VITE_APP_NAME}`}</Title>
-      <h1 class="my-6 text-4xl font-bold">{m.not_found_title()}</h1>
-      <p>{m.not_found_text()}</p>
-      <a class="btn mt-6 btn-primary" href={paths()}>
-        {m.not_found_home()}
-      </a>
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <CompassIcon aria-hidden="true" />
+          </EmptyMedia>
+          <EmptyTitle>
+            <h1>{m.not_found_title()}</h1>
+          </EmptyTitle>
+          <EmptyDescription>{m.not_found_text()}</EmptyDescription>
+        </EmptyHeader>
+        <EmptyContent>
+          <Button as="a" href={paths()}>
+            {m.not_found_home()}
+          </Button>
+        </EmptyContent>
+      </Empty>
     </main>
   );
 }

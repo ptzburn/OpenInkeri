@@ -5,6 +5,8 @@
 import { For, Show } from 'solid-js';
 import EditIcon from '~icons/ri/pencil-line';
 
+import { Badge } from '~/components/ui/badge';
+import { Button } from '~/components/ui/button';
 import type { RecordRow } from '~/data/records';
 import { formatPartialDate, localName } from '~/lib/format';
 import type { RecordKind } from '~/lib/record-kinds';
@@ -30,8 +32,8 @@ export default function PageRecords(props: {
         {(row) => (
           <li
             class={[
-              'flex items-start gap-2 border-b border-base-200 px-1 py-2 last:border-b-0',
-              { 'bg-base-200': row().id === props.hovered, 'text-base-content/50': row().lost },
+              'flex items-start gap-2 border-b px-1 py-2 last:border-b-0',
+              { 'bg-muted': row().id === props.hovered, 'text-muted-foreground': row().lost },
             ]}
             onMouseEnter={() => props.onHover?.(row().id)}
             onMouseLeave={() => props.onHover?.(null)}
@@ -41,7 +43,7 @@ export default function PageRecords(props: {
               class={[
                 'mt-1.5 h-3 w-4 shrink-0 rounded-xs',
                 row().photoTop === null
-                  ? 'border border-dashed border-base-content/40'
+                  ? 'border border-dashed border-muted-foreground/60'
                   : 'border-t-2 border-primary bg-primary/25',
               ]}
               aria-label={
@@ -52,11 +54,11 @@ export default function PageRecords(props: {
             <div class="flex min-w-0 flex-1 flex-col gap-0.5">
               <span class="flex flex-wrap items-center gap-1 font-medium">
                 <Show when={row().lost}>
-                  <span class="badge badge-soft badge-sm">{m.records_lost()}</span>
+                  <Badge variant="secondary">{m.records_lost()}</Badge>
                 </Show>
                 <Show when={row().entryNo}>
                   {(no) => (
-                    <span class="font-normal text-base-content/60 tabular-nums">
+                    <span class="font-normal text-muted-foreground tabular-nums">
                       {entryLabel(no())}
                     </span>
                   )}
@@ -64,19 +66,21 @@ export default function PageRecords(props: {
                 {recordTitle(props.kind, row())}
               </span>
               <Show when={details(props.kind, row())}>
-                {(text) => <span class="text-sm text-base-content/70">{text()}</span>}
+                {(text) => <span class="text-sm text-muted-foreground">{text()}</span>}
               </Show>
             </div>
             <Show when={props.editHref}>
               {(href) => (
-                <a
+                <Button
+                  as="a"
                   href={href()(row())}
-                  class="btn btn-square btn-ghost btn-sm"
+                  variant="ghost"
+                  size="icon-sm"
                   aria-label={m.record_edit_open()}
                   title={m.record_edit_open()}
                 >
-                  <EditIcon class="size-4" aria-hidden="true" />
-                </a>
+                  <EditIcon aria-hidden="true" />
+                </Button>
               )}
             </Show>
           </li>

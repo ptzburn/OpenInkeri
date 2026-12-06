@@ -5,6 +5,7 @@ import { FIELD_MAX } from '~/lib/field-limits';
 import { localName, namesOf, placeInUse } from '~/lib/format';
 import { foldForSearch } from '~/lib/search-text';
 import {
+  CheckboxField,
   DeleteSection,
   NamePair,
   Select,
@@ -173,10 +174,13 @@ export default function PlaceEditForm(props: {
           );
         };
         const [isChurch, setIsChurch] = createSignal(() => churchHere(), { name: 'place-church' });
-        // Where the chosen parish's church stands, when elsewhere.
+        // Where the chosen parish's church stands, when elsewhere, said
+        // under the box.
         const churchElsewhere = () => {
           const at = parishOption()?.church;
-          return at && at.id !== p.id ? localName(at.name) : undefined;
+          return at && at.id !== p.id
+            ? m.place_edit_church_elsewhere({ name: localName(at.name) })
+            : undefined;
         };
         const location = createLocation(p);
         // A settlement from the gazetteer: its names, what it is, where it
@@ -242,7 +246,7 @@ export default function PlaceEditForm(props: {
                 fault={invalid('coordinates')}
               />
 
-              <div class="grid content-start gap-x-4 sm:grid-cols-2">
+              <div class="grid content-start gap-4 sm:grid-cols-2">
                 <NamePair
                   nameRu={nameRu()}
                   nameFi={nameFi()}
@@ -280,25 +284,14 @@ export default function PlaceEditForm(props: {
                           stands here (the save sets or unsets the parish's
                           church), and where it stands when elsewhere. */}
                 <Show when={parishLinked() !== null || parishTyped().trim()}>
-                  <div class="fieldset sm:col-span-2">
-                    <label class="label gap-2">
-                      <input
-                        type="checkbox"
-                        name="church"
-                        checked={isChurch()}
-                        class="checkbox checkbox-sm"
-                        onChange={(event) => setIsChurch(event.currentTarget.checked)}
-                      />
-                      {m.place_edit_church()}
-                    </label>
-                    <Show when={churchElsewhere()}>
-                      {(name) => (
-                        <p class="text-xs text-base-content/60">
-                          {m.place_edit_church_elsewhere({ name: name() })}
-                        </p>
-                      )}
-                    </Show>
-                  </div>
+                  <CheckboxField
+                    name="church"
+                    label={m.place_edit_church()}
+                    checked={isChurch()}
+                    onChange={setIsChurch}
+                    hint={churchElsewhere()}
+                    class="sm:col-span-2"
+                  />
                 </Show>
                 {/* The spellings the sources use come with the records
                         that name the locality: a new one has none to edit. */}

@@ -1,29 +1,34 @@
-import { createMemo } from 'solid-js';
 import Moon from '~icons/ri/moon-line';
 import Sun from '~icons/ri/sun-line';
 
-import { getTheme, saveTheme } from '~/data/theme';
+import { Button } from '~/components/ui/button';
+import { applyTheme } from '~/data/theme';
 import { m } from '~/paraglide/messages.js';
 
-// daisyUI's theme-controller swap: while the checkbox is checked the page
-// uses the theme in its value (dark); unchecked it falls back to the default
-// (light). The server renders the saved choice; after that the checkbox owns
-// its state.
+// The header's light/dark toggle, shadcn's mode toggle without its menu (the
+// app has no "system" theme: the server must know the theme to render it).
+// The page's theme is the `dark` class the server put on <html> from the
+// cookie, so the icon follows it in CSS (the sun in light, the moon in dark)
+// and a click reads it from the document: nothing here waits for the server.
 export default function ThemeSwitcher() {
-  const saved = createMemo(() => getTheme(), { name: 'saved-theme' });
-
   return (
-    <label class="btn swap btn-circle swap-rotate btn-ghost" title={m.theme_toggle()}>
-      <input
-        type="checkbox"
-        value="dark"
-        class="theme-controller"
-        aria-label={m.theme_dark()}
-        checked={saved() === 'dark'}
-        onChange={(event) => saveTheme(event.currentTarget.checked ? 'dark' : 'light')}
+    <Button
+      variant="ghost"
+      size="icon"
+      title={m.theme_toggle()}
+      aria-label={m.theme_dark()}
+      onClick={() =>
+        applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark')
+      }
+    >
+      <Sun
+        class="h-[1.2rem] w-[1.2rem] scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90"
+        aria-hidden="true"
       />
-      <Sun class="swap-off size-6" aria-hidden="true" />
-      <Moon class="swap-on size-6" aria-hidden="true" />
-    </label>
+      <Moon
+        class="absolute h-[1.2rem] w-[1.2rem] scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0"
+        aria-hidden="true"
+      />
+    </Button>
   );
 }

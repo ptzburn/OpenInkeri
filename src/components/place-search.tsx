@@ -4,6 +4,11 @@ import SearchIcon from '~icons/ri/search-line';
 import { createCombobox } from '~/components/combobox';
 import { createDebounced } from '~/components/debounce';
 import { gazetteerKindLabels } from '~/components/labels';
+import { Badge } from '~/components/ui/badge';
+import { Button } from '~/components/ui/button';
+import { Field, FieldLabel } from '~/components/ui/field';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '~/components/ui/input-group';
+import { Spinner } from '~/components/ui/spinner';
 import { getGazetteerHits, getMapHits } from '~/data/gazetteer';
 import type { GazetteerHit } from '~/lib/gazetteer';
 import { FIELD_MAX } from '~/lib/field-limits';
@@ -105,86 +110,80 @@ export default function PlaceSearch(props: {
     return hit.names.find((n) => foldForSearch(n).includes(key));
   };
 
-  // One row, at its place in the list.
+  // One row, at its place in the list. Not a button: an option's content
+  // is presentational, and the input's keys move through the list
+  // (aria-activedescendant); the row the keys are on is highlighted.
   const Option = (option: { hit: GazetteerHit; index: number }) => (
     <li
       id={box.ids.option(option.index)}
       role="option"
       aria-selected={box.isActive(option.index) ? 'true' : 'false'}
+      class="flex cursor-default flex-col items-start gap-0.5 rounded-sm px-2 py-1.5 text-sm select-none hover:bg-accent hover:text-accent-foreground aria-selected:bg-accent aria-selected:text-accent-foreground"
+      onClick={() => box.pick(option.hit)}
     >
-      {/* Not a button: an option's content is presentational, and the
-          input's keys move through the list (aria-activedescendant). */}
-      <span
-        class={{ 'menu-active': box.isActive(option.index) }}
-        onClick={() => box.pick(option.hit)}
-      >
-        {/* One cell of the menu's grid, so the lines stack: its names (the
-            name, the Finnish one, and the spelling matched when it is
-            neither); what it is and where, by our parishes and localities
-            or by the map; and whether it is in the database already. */}
-        <span class="flex flex-col items-start gap-0.5">
-          <span class="flex flex-wrap items-baseline gap-x-2">
-            <span class="font-medium">{option.hit.name}</span>
-            <Show when={option.hit.nameFi && option.hit.nameFi !== option.hit.name}>
-              <span class="opacity-70">{option.hit.nameFi}</span>
-            </Show>
-            <Show when={spelledApart(option.hit)}>
-              {(spelling) => <span class="opacity-70 italic">{spelling()}</span>}
-            </Show>
-          </span>
-          <span class="text-xs opacity-70">
-            {gazetteerKindLabels[option.hit.kind]()}
-            <Show
-              when={option.hit.parish}
-              fallback={
-                <Show when={option.hit.near}>
-                  {(near) => (
-                    <>
-                      {' · '}
-                      {m.place_search_near_place({
-                        place: localName(near().name),
-                        km: String(near().km),
-                      })}
-                    </>
-                  )}
-                </Show>
-              }
-            >
-              {(parish) => (
+      {/* Its lines: its names (the name, the Finnish one, and the spelling
+          matched when it is neither); what it is and where, by our parishes
+          and localities or by the map; and whether it is in the database
+          already. */}
+      <span class="flex flex-wrap items-baseline gap-x-2">
+        <span class="font-medium">{option.hit.name}</span>
+        <Show when={option.hit.nameFi && option.hit.nameFi !== option.hit.name}>
+          <span class="text-muted-foreground">{option.hit.nameFi}</span>
+        </Show>
+        <Show when={spelledApart(option.hit)}>
+          {(spelling) => <span class="text-muted-foreground italic">{spelling()}</span>}
+        </Show>
+      </span>
+      <span class="text-xs text-muted-foreground">
+        {gazetteerKindLabels[option.hit.kind]()}
+        <Show
+          when={option.hit.parish}
+          fallback={
+            <Show when={option.hit.near}>
+              {(near) => (
                 <>
                   {' · '}
-                  {m.place_search_near({
-                    parish: localName(parish().name),
-                    km: String(parish().km),
+                  {m.place_search_near_place({
+                    place: localName(near().name),
+                    km: String(near().km),
                   })}
                 </>
               )}
             </Show>
-            <Show when={option.hit.detail}>{(detail) => <>{` · ${detail()}`}</>}</Show>
-          </span>
-          <Show when={option.hit.existing}>
-            {(existing) => (
-              <span class="badge badge-sm badge-warning">
-                {m.place_search_existing({ name: localName(existing().name) })}
-              </span>
-            )}
-          </Show>
-        </span>
+          }
+        >
+          {(parish) => (
+            <>
+              {' · '}
+              {m.place_search_near({
+                parish: localName(parish().name),
+                km: String(parish().km),
+              })}
+            </>
+          )}
+        </Show>
+        <Show when={option.hit.detail}>{(detail) => <>{` · ${detail()}`}</>}</Show>
       </span>
+      <Show when={option.hit.existing}>
+        {(existing) => (
+          <Badge variant="outline">
+            {m.place_search_existing({ name: localName(existing().name) })}
+          </Badge>
+        )}
+      </Show>
     </li>
   );
 
   return (
-    <div class={['fieldset', props.class]}>
-      {/* Below lg the box floats over the map, where a legend would hang
-          in the air: the placeholder says what it is. */}
-      <label for={box.ids.input()} class="fieldset-legend max-lg:sr-only">
+    <Field class={props.class}>
+      {/* Below lg the box floats over the map, where a label would hang in
+          the air: the placeholder says what it is. */}
+      <FieldLabel for={box.ids.input()} class="max-lg:sr-only">
         {label()}
-      </label>
+      </FieldLabel>
       <div class="relative">
-        <label class="input w-full">
-          <SearchIcon class="size-4 opacity-50" aria-hidden="true" />
-          <input
+        <InputGroup class="bg-background">
+          <InputGroupInput
             id={box.ids.input()}
             type="search"
             value={text()}
@@ -204,15 +203,20 @@ export default function PlaceSearch(props: {
             onBlur={box.close}
             onKeyDown={box.onKeyDown}
           />
+          <InputGroupAddon>
+            <SearchIcon aria-hidden="true" />
+          </InputGroupAddon>
           <Show when={pending() || mapPending()}>
-            <span class="loading loading-xs loading-spinner" aria-hidden="true" />
+            <InputGroupAddon align="inline-end">
+              <Spinner aria-hidden="true" />
+            </InputGroupAddon>
           </Show>
-        </label>
+        </InputGroup>
         <Show when={box.shown()}>
           {/* Its mousedown keeps the focus (and so the dropdown) in the input. */}
           <div
             class={[
-              'absolute top-full left-0 z-20 mt-1 w-full rounded-box border border-base-300 bg-base-100 shadow-lg',
+              'absolute top-full left-0 z-20 mt-1 w-full overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-md transition-opacity',
               { 'opacity-60': pending() },
             ]}
             onMouseDown={(e) => e.preventDefault()}
@@ -221,7 +225,7 @@ export default function PlaceSearch(props: {
                 list, and the page stays; the next keystroke asks again. */}
             <Errored
               fallback={
-                <p role="alert" class="p-3 text-sm text-error">
+                <p role="alert" class="p-3 text-sm text-destructive">
                   {m.place_search_failed()}
                 </p>
               }
@@ -230,7 +234,7 @@ export default function PlaceSearch(props: {
                 id={box.ids.list()}
                 role="listbox"
                 aria-label={label()}
-                class="menu max-h-80 w-full flex-nowrap overflow-y-auto menu-sm"
+                class="flex max-h-80 flex-col gap-0.5 overflow-y-auto p-1 empty:hidden"
               >
                 <For each={found()}>{(hit, index) => <Option hit={hit} index={index()} />}</For>
                 {/* The whole map's hits follow the gazetteer's; a map search
@@ -243,38 +247,39 @@ export default function PlaceSearch(props: {
                   </Errored>
                 </Show>
               </ul>
-              <div class="flex flex-col gap-2 border-t border-base-300 p-3 text-sm">
+              <div class="flex flex-col gap-2 border-t p-3 text-sm">
                 <Show when={mapSearch()}>
                   <Errored
                     fallback={
-                      <p role="alert" class="text-error">
+                      <p role="alert" class="text-destructive">
                         {m.place_search_map_failed()}
                       </p>
                     }
                   >
                     <Show when={!mapPending() && !foundOnMap().length}>
-                      <p class="text-base-content/60">{m.place_search_map_none()}</p>
+                      <p class="text-muted-foreground">{m.place_search_map_none()}</p>
                     </Show>
                   </Errored>
                 </Show>
                 <Show when={!pending() && !found().length}>
-                  <p class="text-base-content/60">{m.place_search_none()}</p>
+                  <p class="text-muted-foreground">{m.place_search_none()}</p>
                 </Show>
                 <Show when={!pending() && mapSearch() === null}>
-                  <button
-                    type="button"
-                    class="btn self-start btn-sm"
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    class="self-start"
                     onClick={() => setMapSearch(term())}
                   >
                     {m.place_search_map()}
-                  </button>
+                  </Button>
                 </Show>
-                <p class="text-xs text-base-content/50">{m.place_search_attribution()}</p>
+                <p class="text-xs text-muted-foreground">{m.place_search_attribution()}</p>
               </div>
             </Errored>
           </div>
         </Show>
       </div>
-    </div>
+    </Field>
   );
 }

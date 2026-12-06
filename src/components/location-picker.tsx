@@ -200,6 +200,9 @@ function describePlace(properties: PlaceProperties) {
   return box;
 }
 
+// Whether the browser can draw with WebGL: a context made to see. Slow
+// (milliseconds, more on a software renderer), so it runs once the map's
+// code has loaded, not in the effect that starts it.
 function webglSupported() {
   if (typeof WebGLRenderingContext === 'undefined') return false;
   try {
@@ -210,8 +213,8 @@ function webglSupported() {
   }
 }
 
-// The theme in force, read off the document: daisyUI's dark theme sets
-// color-scheme: dark, however it was chosen (here, ThemeSwitcher's box).
+// The theme in force, read off the document: the dark theme (the `dark`
+// class on <html>, src/app.css) sets color-scheme: dark.
 const styleFor = () =>
   getComputedStyle(document.documentElement).colorScheme === 'dark' ? STYLE.dark : STYLE.light;
 
@@ -343,25 +346,33 @@ export default function LocationPicker(props: {
 
   onSettled(() => {
     if (!container) return;
-    if (!webglSupported()) {
+    // No WebGL at all (jsdom, say): nothing to load.
+    if (typeof WebGLRenderingContext === 'undefined') {
       setUnsupported(true);
       return;
     }
     let disposed = false;
     let created: MapLibreMap | undefined;
-    // The style follows the theme. A control that changes it fires change on
-    // the document, as the form's own fields do: only a changed theme restyles.
-    let style = styleFor();
+    // The style follows the theme, which the header's toggle switches by
+    // the class on <html>: only a changed theme restyles. Read once the
+    // map's code has loaded (reading a computed style is a layout's work).
+    let style: string | undefined;
     const restyle = () => {
       const next = styleFor();
       if (next !== style) created?.setStyle((style = next));
     };
+    const themeWatch = new MutationObserver(restyle);
     void import('maplibre-gl').then(({ Map, Marker, NavigationControl, Popup, setWorkerUrl }) => {
       if (disposed || !container) return;
+      if (!webglSupported()) {
+        setUnsupported(true);
+        return;
+      }
       setWorkerUrl(workerUrl);
       const at = coordinates();
       const focus = untrack(() => props.focus);
       const start = at ?? focus;
+      style = styleFor();
       created = new Map({
         container,
         style,
@@ -458,12 +469,12 @@ export default function LocationPicker(props: {
         pick(round(lat), round(lng));
       });
       marker = pin;
-      document.addEventListener('change', restyle);
+      themeWatch.observe(document.documentElement, { attributeFilter: ['class'] });
       setMap(created);
     });
     return () => {
       disposed = true;
-      document.removeEventListener('change', restyle);
+      themeWatch.disconnect();
       created?.remove();
     };
   });
@@ -571,13 +582,15 @@ export default function LocationPicker(props: {
     { name: 'map-places' },
   );
 
+  // A drag on the map moves the map, never a drawer it is in (data-no-drag).
   return (
     <div
       ref={(el) => (container = el)}
-      class={['w-full overflow-hidden bg-base-200', props.class ?? 'h-72']}
+      data-no-drag
+      class={['w-full overflow-hidden bg-muted', props.class ?? 'h-72']}
     >
       <Show when={unsupported()}>
-        <p class="grid h-full place-items-center p-4 text-center text-sm text-base-content/60">
+        <p class="grid h-full place-items-center p-4 text-center text-sm text-muted-foreground">
           {m.map_webgl_unsupported()}
         </p>
       </Show>

@@ -11,8 +11,7 @@ import type { GazetteerHit } from '~/lib/gazetteer';
  * parish's, which show what the map holds through useMapView.
  * The gazetteer's search is the panel's top (floating over the map on a
  * phone), the fields (`children`) its body, and Cancel and Save are pinned
- * at its bottom: as tall as the sidebar's account corner (min-h-18) so the
- * line over each runs level. Its buttons submit the form by its id, and
+ * at its bottom, in a bar as tall as the header (h-16). Its buttons submit the form by its id, and
  * follow its busy state through the panel's section, their shared group.
  */
 export default function MapForm(props: {
@@ -47,7 +46,7 @@ export default function MapForm(props: {
           form={props.form}
           error={props.error}
           cancelHref={props.cancelHref}
-          class="min-h-18 justify-center border-t border-base-300 bg-base-100/90 px-4 backdrop-blur-md"
+          class="min-h-16 justify-center border-t bg-background/90 px-4 backdrop-blur-md"
         />
       }
     >

@@ -1,8 +1,10 @@
 import { flush } from 'solid-js';
 import { captureArtifact } from '~/testing/capture';
 import '@solidjs/diagnostics/vitest';
-import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
+import { cleanup, fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test';
+
+import { toast } from '~/components/ui/toast';
 
 import { ToastProvider, useToast } from './toaster';
 
@@ -21,10 +23,13 @@ function renderToaster() {
       <Trigger />
     </ToastProvider>
   ));
-  return screen.getByRole('status');
+  // shadcn's toasts (Kobalte's toaster) list in a region of their own, in a portal.
+  return screen.getByRole('region');
 }
 
 afterEach(() => {
+  // The toasts' queue is the module's (Kobalte's toaster), not the provider's.
+  toast.clear();
   cleanup();
   vi.useRealTimers();
 });
@@ -32,7 +37,7 @@ afterEach(() => {
 describe('toaster', () => {
   test('shows a toast until it is closed', async () => {
     const region = renderToaster();
-    expect(region).toBeEmptyDOMElement();
+    expect(region).not.toHaveTextContent('Parish Hevaa deleted.');
 
     const { artifact } = await captureArtifact(
       async () => {
@@ -44,7 +49,8 @@ describe('toaster', () => {
       },
       { scenario: 'toast-close' },
     );
-    expect(region).toBeEmptyDOMElement();
+    // Gone once its exit (an animation, none in jsdom) has run.
+    await waitFor(() => expect(region).not.toHaveTextContent('Parish Hevaa deleted.'));
     expect(artifact).toHaveNoDiagnostics();
   });
 
@@ -59,6 +65,9 @@ describe('toaster', () => {
     expect(region).toHaveTextContent('Parish Hevaa deleted.');
     vi.advanceTimersByTime(100);
     flush();
-    expect(region).toBeEmptyDOMElement();
+    // Then its exit.
+    vi.advanceTimersByTime(100);
+    flush();
+    expect(region).not.toHaveTextContent('Parish Hevaa deleted.');
   });
 });

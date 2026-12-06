@@ -5,6 +5,16 @@ import { For, Show, createMemo, isPending } from 'solid-js';
 import type { QueryData } from '~/lib/query-data';
 import SearchBox from '~/components/search-box';
 import UserAvatar from '~/components/user-avatar';
+import { Badge } from '~/components/ui/badge';
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from '~/components/ui/item';
 import { stringParams } from '~/lib/route-params';
 import { getUsers } from '~/data/users';
 import { m } from '~/paraglide/messages.js';
@@ -47,16 +57,13 @@ export default function UsersLayout(props: RouteSectionProps) {
     <main class="flex flex-1 flex-col lg:flex-row">
       <section
         aria-labelledby="users-heading"
-        class={[
-          'flex-col border-base-300 lg:flex lg:w-80 lg:shrink-0 lg:border-r',
-          detail() ? 'hidden' : 'flex',
-        ]}
+        class={['flex-col lg:flex lg:w-80 lg:shrink-0 lg:border-r', detail() ? 'hidden' : 'flex']}
       >
         <header class="flex items-center gap-2 px-4 pt-6 pb-2">
-          <h1 id="users-heading" class="text-2xl font-bold">
+          <h1 id="users-heading" class="text-2xl font-semibold tracking-tight">
             {m.users_title()}
           </h1>
-          <span class="badge badge-sm">{list()?.total}</span>
+          <Badge variant="secondary">{list()?.total}</Badge>
         </header>
         <SearchBox
           value={search.q}
@@ -75,34 +82,42 @@ export default function UsersLayout(props: RouteSectionProps) {
           <Show
             when={list()?.users.length}
             fallback={
-              <p class="px-4 py-6 text-center text-base-content/60">
+              <p class="px-4 py-6 text-center text-muted-foreground">
                 {m.users_no_match({ search: search.q ?? '' })}
               </p>
             }
           >
-            <ul class="list p-2">
+            <ItemGroup class="p-2 has-data-[size=sm]:gap-1">
               {/* Keyed by id: each search returns new objects, and rows of users
                   already shown keep their DOM. */}
               <For each={list()?.users ?? []} keyed={(user) => user.id}>
                 {(user) => (
-                  <li>
-                    <a
+                  <div role="listitem">
+                    <Item
+                      as="a"
                       href={paths.users(user().id, { q: search.q })}
-                      class="list-row items-center hover:bg-base-200 aria-[current=page]:bg-base-300"
+                      size="sm"
+                      class="flex-nowrap aria-[current=page]:bg-accent"
                     >
-                      <UserAvatar name={user().name} image={user().image} class="w-10" />
-                      <div class="min-w-0">
-                        <div class="truncate font-medium">{user().name}</div>
-                        <div class="truncate text-sm text-base-content/60">{user().email}</div>
-                      </div>
+                      <ItemMedia>
+                        <UserAvatar name={user().name} image={user().image} class="size-10" />
+                      </ItemMedia>
+                      <ItemContent class="min-w-0">
+                        <ItemTitle class="w-full">
+                          <span class="truncate">{user().name}</span>
+                        </ItemTitle>
+                        <ItemDescription class="truncate">{user().email}</ItemDescription>
+                      </ItemContent>
                       <Show when={user().isAdmin}>
-                        <span class="badge badge-soft badge-sm">{m.user_badge_admin()}</span>
+                        <ItemActions>
+                          <Badge variant="secondary">{m.user_badge_admin()}</Badge>
+                        </ItemActions>
                       </Show>
-                    </a>
-                  </li>
+                    </Item>
+                  </div>
                 )}
               </For>
-            </ul>
+            </ItemGroup>
           </Show>
         </nav>
       </section>

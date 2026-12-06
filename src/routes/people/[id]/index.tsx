@@ -4,12 +4,17 @@ import { defineFileRoute } from '@solidjs/router/fs';
 import type { JSX } from '@solidjs/web';
 import { For, Show, createMemo, isPending } from 'solid-js';
 import { env } from 'virtual:solid-env/client';
+import ReasonIcon from '~icons/ri/check-line';
 import EditIcon from '~icons/ri/pencil-line';
 
 import type { QueryData } from '~/lib/query-data';
 import { personaRoleLabels, recordKindLabels, sexLabels } from '~/components/labels';
-import { useFormErrors } from '~/components/form-fields';
+import { FormAlert, useFormErrors } from '~/components/form-fields';
 import { useCanEdit } from '~/components/list-page';
+import { Badge } from '~/components/ui/badge';
+import { Button } from '~/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
+import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from '~/components/ui/item';
 import {
   type PersonMention,
   type PersonSuggestion,
@@ -64,90 +69,110 @@ export default function Person(props: RouteProps<'/people/:id/'>) {
   const canEdit = useCanEdit('person-me');
 
   return (
-    <main class="flex min-w-0 flex-1 flex-col gap-6 p-4 lg:p-8">
+    <main class="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-6">
       <Show when={person()} fallback={<p>{m.person_missing()}</p>}>
         {(p) => (
           <div
-            class="flex flex-col gap-8 transition-opacity"
+            class="flex max-w-5xl flex-col gap-6 transition-opacity"
             style={{ opacity: isPending(person) ? 0.5 : 1 }}
           >
             <Title>{`${localName(p().name)} - ${env.VITE_APP_NAME}`}</Title>
             <header class="flex flex-wrap items-start gap-4">
               <div class="flex flex-col gap-1">
-                <h1 class="text-2xl font-bold">{localName(p().name)}</h1>
+                <h1 class="text-2xl font-semibold tracking-tight">{localName(p().name)}</h1>
                 <OtherName name={p().name} />
-                <div class="flex flex-wrap items-center gap-2 text-sm text-base-content/70">
+                <div class="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                   <Show when={p().sex}>
-                    {(sex) => <span class="badge badge-soft badge-sm">{sexLabels[sex()]()}</span>}
+                    {(sex) => <Badge variant="secondary">{sexLabels[sex()]()}</Badge>}
                   </Show>
                   <span class="tabular-nums">{lifespan(p().birthDate, p().deathDate)}</span>
                 </div>
               </div>
               <Show when={canEdit()}>
-                <a href={paths.people(p().id).edit()} class="btn ml-auto btn-sm">
-                  <EditIcon class="size-4" aria-hidden="true" />
+                <Button
+                  as="a"
+                  href={paths.people(p().id).edit()}
+                  variant="outline"
+                  size="sm"
+                  class="ml-auto"
+                >
+                  <EditIcon aria-hidden="true" />
                   {m.person_edit()}
-                </a>
+                </Button>
               </Show>
             </header>
             <Show when={p().note}>
               {(note) => <p class="max-w-3xl whitespace-pre-line">{note()}</p>}
             </Show>
 
-            <section class="flex flex-col gap-3" aria-labelledby="person-family">
-              <h2 id="person-family" class="text-lg font-semibold">
-                {m.person_family()}
-              </h2>
-              <Show
-                when={
-                  p().family.parents.length ||
-                  p().family.spouses.length ||
-                  p().family.children.length
-                }
-                fallback={<p class="text-base-content/60">{m.person_no_family()}</p>}
-              >
-                <div class="grid max-w-4xl gap-4 sm:grid-cols-3">
-                  <Relatives title={m.person_parents()} relatives={p().family.parents} />
-                  <Relatives title={m.person_spouses()} relatives={p().family.spouses} />
-                  <Relatives title={m.person_children()} relatives={p().family.children} />
-                </div>
-              </Show>
+            <section aria-labelledby="person-family">
+              <Card>
+                <CardHeader>
+                  <CardTitle>
+                    <h2 id="person-family">{m.person_family()}</h2>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <Show
+                    when={
+                      p().family.parents.length ||
+                      p().family.spouses.length ||
+                      p().family.children.length
+                    }
+                    fallback={<p class="text-sm text-muted-foreground">{m.person_no_family()}</p>}
+                  >
+                    <div class="grid gap-6 sm:grid-cols-3">
+                      <Relatives title={m.person_parents()} relatives={p().family.parents} />
+                      <Relatives title={m.person_spouses()} relatives={p().family.spouses} />
+                      <Relatives title={m.person_children()} relatives={p().family.children} />
+                    </div>
+                  </Show>
+                </CardContent>
+              </Card>
             </section>
 
-            <section class="flex flex-col gap-3" aria-labelledby="person-mentions">
-              <h2 id="person-mentions" class="text-lg font-semibold">
-                {m.person_mentions()}
-              </h2>
-              <Show
-                when={p().mentions.length}
-                fallback={<p class="text-base-content/60">{m.person_no_mentions()}</p>}
-              >
-                <ul class="list max-w-4xl rounded-box border border-base-300">
-                  <For each={p().mentions} keyed={(mention) => mention.personaId}>
-                    {(mention) => (
-                      <MentionRow mention={mention()}>
-                        <Show when={canEdit()}>
-                          <div class="flex items-center gap-1">
-                            <a
-                              href={paths.records(mention().recordId).edit()}
-                              class="btn btn-ghost btn-xs"
-                            >
-                              {m.person_open_record()}
-                            </a>
-                            <form method="post" action={unlinkPersona} class="group">
-                              <input type="hidden" name="persona" value={mention().personaId} />
-                              <input type="hidden" name="person" value={p().id} />
-                              <button type="submit" class="btn btn-ghost btn-xs">
-                                {m.person_unlink()}
-                              </button>
-                            </form>
-                          </div>
-                        </Show>
-                      </MentionRow>
-                    )}
-                  </For>
-                </ul>
-              </Show>
+            <section aria-labelledby="person-mentions">
+              <Card>
+                <CardHeader>
+                  <CardTitle>
+                    <h2 id="person-mentions">{m.person_mentions()}</h2>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <Show
+                    when={p().mentions.length}
+                    fallback={<p class="text-sm text-muted-foreground">{m.person_no_mentions()}</p>}
+                  >
+                    <ul class="flex flex-col gap-2">
+                      <For each={p().mentions} keyed={(mention) => mention.personaId}>
+                        {(mention) => (
+                          <MentionRow mention={mention()}>
+                            <Show when={canEdit()}>
+                              <ItemActions class="ml-auto gap-1">
+                                <Button
+                                  as="a"
+                                  href={paths.records(mention().recordId).edit()}
+                                  variant="ghost"
+                                  size="sm"
+                                >
+                                  {m.person_open_record()}
+                                </Button>
+                                <form method="post" action={unlinkPersona} class="group">
+                                  <input type="hidden" name="persona" value={mention().personaId} />
+                                  <input type="hidden" name="person" value={p().id} />
+                                  <Button type="submit" variant="ghost" size="sm">
+                                    {m.person_unlink()}
+                                  </Button>
+                                </form>
+                              </ItemActions>
+                            </Show>
+                          </MentionRow>
+                        )}
+                      </For>
+                    </ul>
+                  </Show>
+                </CardContent>
+              </Card>
             </section>
 
             <Show when={canEdit()}>
@@ -166,14 +191,14 @@ function OtherName(props: { name: { ru: string | null; fi: string | null } }) {
     const shown = localName(props.name);
     return [props.name.ru, props.name.fi].find((n) => n && n !== shown) ?? null;
   };
-  return <Show when={other()}>{(name) => <p class="text-base-content/70">{name()}</p>}</Show>;
+  return <Show when={other()}>{(name) => <p class="text-muted-foreground">{name()}</p>}</Show>;
 }
 
 function Relatives(props: { title: string; relatives: Relative[] }) {
   return (
-    <div class="flex flex-col gap-2 rounded-box border border-base-300 p-4">
-      <h3 class="text-sm font-semibold text-base-content/70">{props.title}</h3>
-      <Show when={props.relatives.length} fallback={<p class="text-base-content/50">—</p>}>
+    <div class="flex flex-col gap-2">
+      <h3 class="text-sm font-medium text-muted-foreground">{props.title}</h3>
+      <Show when={props.relatives.length} fallback={<p class="text-sm text-muted-foreground">—</p>}>
         <ul class="flex flex-col gap-1">
           <For each={props.relatives}>
             {(relative) => (
@@ -183,19 +208,22 @@ function Relatives(props: { title: string; relatives: Relative[] }) {
                   fallback={
                     <span title={m.person_not_linked()}>
                       {localName(relative.name)}
-                      <span class="text-base-content/50">*</span>
+                      <span class="text-muted-foreground">*</span>
                     </span>
                   }
                 >
                   {(id) => (
-                    <a href={paths.people(id())()} class="link font-medium link-hover">
+                    <a
+                      href={paths.people(id())()}
+                      class="font-medium underline-offset-4 hover:underline"
+                    >
                       {localName(relative.name)}
                     </a>
                   )}
                 </Show>
                 <Show when={relative.year}>
                   {(year) => (
-                    <span class="text-sm text-base-content/60 tabular-nums">{year()}</span>
+                    <span class="text-sm text-muted-foreground tabular-nums">{year()}</span>
                   )}
                 </Show>
               </li>
@@ -203,7 +231,7 @@ function Relatives(props: { title: string; relatives: Relative[] }) {
           </For>
         </ul>
         <Show when={props.relatives.some((r) => r.personId === null)}>
-          <p class="text-xs text-base-content/50">* {m.person_not_linked()}</p>
+          <p class="text-xs text-muted-foreground">* {m.person_not_linked()}</p>
         </Show>
       </Show>
     </div>
@@ -215,23 +243,23 @@ function Relatives(props: { title: string; relatives: Relative[] }) {
 function MentionRow(props: { mention: PersonMention; children?: JSX.Element }) {
   const when = () => formatPartialDate(props.mention.birthDate ?? props.mention.date);
   return (
-    <li class="list-row items-center">
-      <span class="w-20 text-sm tabular-nums">{when()}</span>
-      <div class="flex flex-col">
-        <span class="font-medium">
+    <Item as="li" variant="outline" size="sm">
+      <span class="w-20 shrink-0 text-sm tabular-nums">{when()}</span>
+      <ItemContent class="min-w-40">
+        <ItemTitle>
           {personaRoleLabels[props.mention.role]()} · {recordKindLabels[props.mention.kind]()}
-        </span>
-        <span class="text-sm text-base-content/70">
+        </ItemTitle>
+        <ItemDescription>
           {localName(props.mention.name)}
           <Show when={props.mention.age}>{(age) => <>, {age()}</>}</Show>
           <Show when={props.mention.place ?? props.mention.placeAsWritten}>
             {' · '}
             {localName(props.mention.place) || props.mention.placeAsWritten}
           </Show>
-        </span>
-      </div>
+        </ItemDescription>
+      </ItemContent>
       {props.children}
-    </li>
+    </Item>
   );
 }
 
@@ -250,30 +278,31 @@ function Suggestions(props: { personId: number }) {
   );
 
   return (
-    <section class="flex flex-col gap-3" aria-labelledby="person-suggestions">
-      <h2 id="person-suggestions" class="text-lg font-semibold">
-        {m.suggest_title()}
-      </h2>
-      <p class="max-w-3xl text-sm text-base-content/70">{m.suggest_intro()}</p>
-      <Show when={error()}>
-        {(e) => (
-          <div role="alert" class="alert max-w-4xl alert-error alert-soft">
-            {e().message}
-          </div>
-        )}
-      </Show>
-      <div class="transition-opacity" style={{ opacity: isPending(suggestions) ? 0.5 : 1 }}>
-        <Show
-          when={suggestions()?.length}
-          fallback={<p class="text-base-content/60">{m.suggest_none()}</p>}
+    <section aria-labelledby="person-suggestions">
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <h2 id="person-suggestions">{m.suggest_title()}</h2>
+          </CardTitle>
+          <CardDescription>{m.suggest_intro()}</CardDescription>
+        </CardHeader>
+        <CardContent
+          class="flex flex-col gap-3 transition-opacity"
+          style={{ opacity: isPending(suggestions) ? 0.5 : 1 }}
         >
-          <ul class="list max-w-4xl rounded-box border border-base-300">
-            <For each={suggestions() ?? []} keyed={(s) => s.mention.personaId}>
-              {(s) => <SuggestionRow suggestion={s()} personId={props.personId} />}
-            </For>
-          </ul>
-        </Show>
-      </div>
+          <Show when={error()}>{(e) => <FormAlert>{e().message}</FormAlert>}</Show>
+          <Show
+            when={suggestions()?.length}
+            fallback={<p class="text-sm text-muted-foreground">{m.suggest_none()}</p>}
+          >
+            <ul class="flex flex-col gap-2">
+              <For each={suggestions() ?? []} keyed={(s) => s.mention.personaId}>
+                {(s) => <SuggestionRow suggestion={s()} personId={props.personId} />}
+              </For>
+            </ul>
+          </Show>
+        </CardContent>
+      </Card>
     </section>
   );
 }
@@ -281,28 +310,35 @@ function Suggestions(props: { personId: number }) {
 function SuggestionRow(props: { suggestion: PersonSuggestion; personId: number }) {
   return (
     <MentionRow mention={props.suggestion.mention}>
-      <div class="flex flex-wrap items-center justify-end gap-1">
+      <ItemActions class="ml-auto flex-wrap justify-end gap-1">
         <For each={props.suggestion.reasons}>
           {(reason) => (
-            <span class="badge badge-soft badge-sm whitespace-nowrap badge-success">
+            <Badge variant="outline">
+              <ReasonIcon
+                data-icon="inline-start"
+                class="text-emerald-600 dark:text-emerald-500"
+                aria-hidden="true"
+              />
               {reasonText(reason)}
-            </span>
+            </Badge>
           )}
         </For>
-        <a
+        <Button
+          as="a"
           href={paths.records(props.suggestion.mention.recordId).edit()}
-          class="btn btn-ghost btn-xs"
+          variant="ghost"
+          size="sm"
         >
           {m.person_open_record()}
-        </a>
+        </Button>
         <form method="post" action={linkPersona} class="group">
           <input type="hidden" name="persona" value={props.suggestion.mention.personaId} />
           <input type="hidden" name="person" value={props.personId} />
-          <button type="submit" class="btn btn-xs">
+          <Button type="submit" variant="outline" size="sm">
             {m.link_to_this()}
-          </button>
+          </Button>
         </form>
-      </div>
+      </ItemActions>
     </MentionRow>
   );
 }

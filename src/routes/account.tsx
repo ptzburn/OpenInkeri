@@ -1,9 +1,10 @@
 import { Title } from '@solidjs/meta';
 import { type RouteDefinition, useSubmissions } from '@solidjs/router';
-import { For, Show, createMemo, isPending } from 'solid-js';
+import { For, Show, createMemo, createUniqueId, isPending } from 'solid-js';
 import { env } from 'virtual:solid-env/client';
 import CalendarIcon from '~icons/ri/calendar-line';
 import DeviceIcon from '~icons/ri/computer-line';
+import InfoIcon from '~icons/ri/information-line';
 import MailIcon from '~icons/ri/mail-line';
 
 import type { QueryData } from '~/lib/query-data';
@@ -12,6 +13,29 @@ import AuthProviderIcon from '~/components/auth-provider-icon';
 import { authProviderLabels } from '~/components/labels';
 import UserAvatar from '~/components/user-avatar';
 import { RequiredMark } from '~/components/form-fields';
+import { Alert, AlertDescription } from '~/components/ui/alert';
+import { Badge } from '~/components/ui/badge';
+import { Button } from '~/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '~/components/ui/card';
+import { Checkbox } from '~/components/ui/checkbox';
+import { Field, FieldError, FieldLabel } from '~/components/ui/field';
+import { Input } from '~/components/ui/input';
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from '~/components/ui/item';
 import {
   type DeleteAccountError,
   deleteAccount,
@@ -47,18 +71,18 @@ export const route = {
  * for a fresh session: listing sessions and deleting the account need one.
  */
 function SignInAgain(props: { providers: AuthProvider[] }) {
-  // One child for the alert it sits in: an alert puts each child in a column.
+  // One child for the alert it sits in, under the alert's text.
   return (
     <div class="flex flex-wrap gap-2">
       <For each={props.providers}>
         {(provider) => (
           <form action={signInAgain.with(provider)} method="post">
-            <button type="submit" class="btn btn-sm">
+            <Button type="submit" variant="outline" size="sm">
               <AuthProviderIcon provider={provider} class="size-4" />
               {props.providers.length > 1
                 ? m.account_sign_in_again_with({ provider: authProviderLabels[provider]() })
                 : m.account_sign_in_again()}
-            </button>
+            </Button>
           </form>
         )}
       </For>
@@ -83,192 +107,218 @@ export default function Account() {
   const reauthentications = useSubmissions(signInAgain);
   const revocations = useSubmissions(revokeSession);
   const deleteError = () => lastError<DeleteAccountError>(deletions);
+  const confirmId = createUniqueId();
+  const nameId = createUniqueId();
+  const deleteFormId = createUniqueId();
 
   return (
     <main
-      class="flex flex-1 flex-col gap-8 p-4 transition-opacity lg:p-8"
+      class="flex max-w-3xl flex-1 flex-col gap-6 p-4 transition-opacity md:p-6"
       style={{ opacity: isPending(account) ? 0.5 : 1 }}
     >
       <Title>{`${m.account_title()} - ${env.VITE_APP_NAME}`}</Title>
-      <h1 class="text-2xl font-bold">{m.account_title()}</h1>
+      <h1 class="text-2xl font-semibold tracking-tight">{m.account_title()}</h1>
       {/* Sign in again is offered in two places; a failure to start it
           shows here, above both. */}
       <Show when={lastError(reauthentications)?.message}>
         {(message) => (
-          <div role="alert" class="alert max-w-xl alert-error alert-soft">
-            {message()}
-          </div>
+          <Alert variant="destructive">
+            <AlertDescription>{message()}</AlertDescription>
+          </Alert>
         )}
       </Show>
       <Show when={account()}>
         {(shown) => (
           <>
-            <section class="flex max-w-xl flex-col gap-4" aria-labelledby="account-profile">
-              <h2 id="account-profile" class="sr-only">
-                {m.account_profile()}
-              </h2>
-              <header class="flex items-center gap-4">
-                <UserAvatar name={shown().user.name} image={shown().user.image} class="w-20" />
-                <div class="min-w-0">
-                  <p class="truncate text-xl font-semibold">{shown().user.name}</p>
-                  <Show when={shown().user.isAdmin}>
-                    <span class="badge badge-soft">{m.user_badge_admin()}</span>
-                  </Show>
-                </div>
-              </header>
-              <ul class="list rounded-box bg-base-200">
-                <li class="list-row items-center">
-                  <MailIcon class="size-5 text-base-content/60" aria-hidden="true" />
-                  <span class="truncate">{shown().user.email}</span>
-                </li>
-                <li class="list-row items-center">
-                  <CalendarIcon class="size-5 text-base-content/60" aria-hidden="true" />
-                  <span>{m.user_joined({ date: formatDate(shown().user.createdAt) })}</span>
-                </li>
-              </ul>
-              <p class="text-sm text-base-content/60">{m.account_email_from_provider()}</p>
+            {/* Settings cards, as shadcn's settings pages are: what each
+                is in its header, the setting in its body, its action in
+                its footer. */}
+            <section aria-labelledby="account-profile">
               <form action={renameMe} method="post">
-                <fieldset class="fieldset">
-                  <legend class="fieldset-legend">
-                    <span>
-                      {m.account_display_name()}
-                      <RequiredMark />
-                    </span>
-                  </legend>
-                  <div class="join">
-                    <input
-                      name="name"
-                      value={shown().user.name}
-                      required
-                      maxlength={FIELD_MAX.displayName}
-                      class="input join-item w-full"
-                      aria-label={m.account_name()}
-                    />
-                    <button type="submit" class="btn btn-primary join-item">
-                      {m.account_rename()}
-                    </button>
-                  </div>
-                  <Show when={lastError(renames)?.message}>
+                <Card>
+                  <CardHeader>
+                    <CardTitle>
+                      <h2 id="account-profile">{m.account_profile()}</h2>
+                    </CardTitle>
+                    <CardDescription>{m.account_email_from_provider()}</CardDescription>
+                  </CardHeader>
+                  <CardContent class="flex flex-col gap-6">
+                    <div class="flex items-center gap-4">
+                      <UserAvatar
+                        name={shown().user.name}
+                        image={shown().user.image}
+                        class="size-16"
+                        initialClass="text-xl"
+                      />
+                      <div class="flex min-w-0 flex-col gap-0.5">
+                        <p class="flex items-center gap-2 font-medium">
+                          <span class="truncate">{shown().user.name}</span>
+                          <Show when={shown().user.isAdmin}>
+                            <Badge variant="secondary">{m.user_badge_admin()}</Badge>
+                          </Show>
+                        </p>
+                        <p class="flex items-center gap-1.5 text-sm text-muted-foreground">
+                          <MailIcon class="size-4 shrink-0" aria-hidden="true" />
+                          <span class="truncate">{shown().user.email}</span>
+                        </p>
+                        <p class="flex items-center gap-1.5 text-sm text-muted-foreground">
+                          <CalendarIcon class="size-4 shrink-0" aria-hidden="true" />
+                          {m.user_joined({ date: formatDate(shown().user.createdAt) })}
+                        </p>
+                      </div>
+                    </div>
+                    <Field>
+                      <FieldLabel for={nameId}>
+                        {m.account_display_name()}
+                        <RequiredMark />
+                      </FieldLabel>
+                      <Input
+                        id={nameId}
+                        name="name"
+                        value={shown().user.name}
+                        required
+                        maxlength={FIELD_MAX.displayName}
+                        aria-label={m.account_name()}
+                      />
+                      <Show when={lastError(renames)?.message}>
+                        {(message) => <FieldError>{message()}</FieldError>}
+                      </Show>
+                    </Field>
+                  </CardContent>
+                  <CardFooter class="justify-end border-t">
+                    <Button type="submit">{m.account_rename()}</Button>
+                  </CardFooter>
+                </Card>
+              </form>
+            </section>
+
+            <section aria-labelledby="account-sessions">
+              <Card>
+                <CardHeader>
+                  <CardTitle>
+                    <h2 id="account-sessions">{m.account_sessions()}</h2>
+                  </CardTitle>
+                  <CardDescription>{m.account_sessions_hint()}</CardDescription>
+                </CardHeader>
+                <CardContent class="flex flex-col gap-3">
+                  {/* better-auth lists sessions only to a session from the
+                      last day; an older one gets the way to a fresh one
+                      instead. */}
+                  <Show
+                    when={shown().sessions}
+                    fallback={
+                      <Alert role="status">
+                        <InfoIcon aria-hidden="true" />
+                        <AlertDescription class="flex flex-col gap-3">
+                          <span>{m.account_sessions_reauthenticate()}</span>
+                          <SignInAgain providers={shown().providers} />
+                        </AlertDescription>
+                      </Alert>
+                    }
+                  >
+                    {(sessions) => (
+                      <ItemGroup>
+                        <For each={sessions()} keyed={(session) => session.id}>
+                          {(session) => (
+                            <Item role="listitem" variant="outline" size="sm" class="flex-nowrap">
+                              <ItemMedia variant="icon">
+                                <DeviceIcon aria-hidden="true" />
+                              </ItemMedia>
+                              <ItemContent class="min-w-0">
+                                <ItemTitle class="w-full">
+                                  <span class="truncate">
+                                    {describeUserAgent(session().userAgent) ??
+                                      m.account_session_unknown()}
+                                  </span>
+                                </ItemTitle>
+                                <ItemDescription class="truncate">
+                                  {m.account_session_signed_in({
+                                    date: formatDate(session().createdAt),
+                                  })}
+                                  <Show when={session().ipAddress}>{(ip) => <> · {ip()}</>}</Show>
+                                </ItemDescription>
+                              </ItemContent>
+                              <ItemActions>
+                                <Show
+                                  when={!session().isCurrent}
+                                  fallback={
+                                    <Badge variant="outline">{m.account_session_current()}</Badge>
+                                  }
+                                >
+                                  <form action={revokeSession.with(session().id)} method="post">
+                                    <Button type="submit" variant="outline" size="sm">
+                                      {m.account_session_revoke()}
+                                    </Button>
+                                  </form>
+                                </Show>
+                              </ItemActions>
+                            </Item>
+                          )}
+                        </For>
+                      </ItemGroup>
+                    )}
+                  </Show>
+                  <Show when={lastError(revocations)?.message}>
                     {(message) => (
-                      <p role="alert" class="label text-error">
+                      <p role="alert" class="text-sm text-destructive">
                         {message()}
                       </p>
                     )}
                   </Show>
-                </fieldset>
-              </form>
+                </CardContent>
+                <Show when={(shown().sessions?.length ?? 0) > 1}>
+                  <CardFooter class="justify-end border-t">
+                    <form action={revokeOtherSessions} method="post">
+                      <Button type="submit" variant="outline">
+                        {m.account_sessions_revoke_others()}
+                      </Button>
+                    </form>
+                  </CardFooter>
+                </Show>
+              </Card>
             </section>
 
-            <section class="flex max-w-xl flex-col gap-2" aria-labelledby="account-sessions">
-              <h2 id="account-sessions" class="text-lg font-semibold">
-                {m.account_sessions()}
-              </h2>
-              <p class="text-sm text-base-content/60">{m.account_sessions_hint()}</p>
-              {/* better-auth lists sessions only to a session from the last
-                  day; an older one gets the way to a fresh one instead. */}
-              <Show
-                when={shown().sessions}
-                fallback={
-                  <div
-                    role="status"
-                    class="alert alert-vertical alert-info alert-soft sm:alert-horizontal"
-                  >
-                    <span>{m.account_sessions_reauthenticate()}</span>
-                    <SignInAgain providers={shown().providers} />
-                  </div>
-                }
-              >
-                {(sessions) => (
-                  <>
-                    <ul class="list rounded-box bg-base-200">
-                      <For each={sessions()} keyed={(session) => session.id}>
-                        {(session) => (
-                          <li class="list-row items-center">
-                            <DeviceIcon class="size-5 text-base-content/60" aria-hidden="true" />
-                            <div class="min-w-0">
-                              <div class="truncate font-medium">
-                                {describeUserAgent(session().userAgent) ??
-                                  m.account_session_unknown()}
-                              </div>
-                              <div class="truncate text-sm text-base-content/60">
-                                {m.account_session_signed_in({
-                                  date: formatDate(session().createdAt),
-                                })}
-                                <Show when={session().ipAddress}>{(ip) => <> · {ip()}</>}</Show>
-                              </div>
-                            </div>
-                            <Show
-                              when={!session().isCurrent}
-                              fallback={
-                                <span class="badge badge-outline badge-sm">
-                                  {m.account_session_current()}
-                                </span>
-                              }
-                            >
-                              <form action={revokeSession.with(session().id)} method="post">
-                                <button type="submit" class="btn btn-ghost btn-sm">
-                                  {m.account_session_revoke()}
-                                </button>
-                              </form>
-                            </Show>
-                          </li>
-                        )}
-                      </For>
-                    </ul>
-                    <Show when={sessions().length > 1}>
-                      <form action={revokeOtherSessions} method="post">
-                        <button type="submit" class="btn btn-sm">
-                          {m.account_sessions_revoke_others()}
-                        </button>
-                      </form>
-                    </Show>
-                    <Show when={lastError(revocations)?.message}>
-                      {(message) => (
-                        <p role="alert" class="text-sm text-error">
-                          {message()}
-                        </p>
-                      )}
-                    </Show>
-                  </>
-                )}
-              </Show>
-            </section>
-
-            <section
-              class="flex max-w-xl flex-col gap-3 rounded-box border border-error/40 p-4"
-              aria-labelledby="account-delete"
-            >
-              <h2 id="account-delete" class="text-lg font-semibold text-error">
-                {m.account_delete()}
-              </h2>
-              <p class="text-sm">{m.account_delete_text()}</p>
-              {/* A ticked box instead of a confirm dialog, so it works before
-                  JavaScript loads too; the server checks it again. */}
-              <form action={deleteAccount} method="post" class="flex flex-col gap-3">
-                <label class="label text-base-content">
-                  <input type="checkbox" name="confirm" required class="checkbox checkbox-error" />
-                  <span>
-                    {m.account_delete_confirm()}
-                    <RequiredMark />
-                  </span>
-                </label>
-                <button type="submit" class="btn self-start btn-error">
-                  {m.account_delete()}
-                </button>
-              </form>
-              <Show when={deleteError()}>
-                {(error) => (
-                  <div
-                    role="alert"
-                    class="alert alert-vertical alert-error alert-soft sm:alert-horizontal"
-                  >
-                    <span>{error().message}</span>
-                    <Show when={(error() as DeleteAccountError).reauthenticate}>
-                      <SignInAgain providers={shown().providers} />
-                    </Show>
-                  </div>
-                )}
-              </Show>
+            <section aria-labelledby="account-delete">
+              <Card>
+                <CardHeader>
+                  <CardTitle>
+                    <h2 id="account-delete">{m.account_delete()}</h2>
+                  </CardTitle>
+                  <CardDescription>{m.account_delete_text()}</CardDescription>
+                </CardHeader>
+                <CardContent class="flex flex-col gap-3">
+                  {/* A ticked box instead of a confirm dialog, so it works
+                      before JavaScript loads too; the server checks it
+                      again. The footer's button submits it (by its id): the
+                      refusal between them holds forms of its own. */}
+                  <form id={deleteFormId} action={deleteAccount} method="post">
+                    <Field orientation="horizontal">
+                      <Checkbox id={confirmId} name="confirm" required />
+                      <FieldLabel for={`${confirmId}-input`}>
+                        {m.account_delete_confirm()}
+                        <RequiredMark />
+                      </FieldLabel>
+                    </Field>
+                  </form>
+                  <Show when={deleteError()}>
+                    {(error) => (
+                      <Alert variant="destructive">
+                        <AlertDescription class="flex flex-col gap-3">
+                          <span>{error().message}</span>
+                          <Show when={(error() as DeleteAccountError).reauthenticate}>
+                            <SignInAgain providers={shown().providers} />
+                          </Show>
+                        </AlertDescription>
+                      </Alert>
+                    )}
+                  </Show>
+                </CardContent>
+                <CardFooter class="justify-end border-t">
+                  <Button type="submit" form={deleteFormId} variant="destructive">
+                    {m.account_delete()}
+                  </Button>
+                </CardFooter>
+              </Card>
             </section>
           </>
         )}

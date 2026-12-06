@@ -6,7 +6,9 @@ import { afterEach, describe, expect, test, vi } from 'vite-plus/test';
 
 import { Router } from '~/router';
 
-import Sidebar, { SidebarToggle } from './sidebar';
+import { SidebarProvider } from '~/components/ui/sidebar';
+
+import AppSidebar, { SidebarToggle } from './sidebar';
 
 vi.mock('~/data/session', () => ({
   getCurrentUser: vi.fn(async () => ({
@@ -19,15 +21,17 @@ vi.mock('~/data/session', () => ({
   signOut: vi.fn(),
 }));
 
-vi.mock('~/data/theme', () => ({
-  themes: ['light', 'dark'],
-  getTheme: vi.fn(async () => 'light'),
-  saveTheme: vi.fn(),
-}));
-
 function renderAt(url: string) {
   window.history.replaceState(null, '', url);
-  render(() => <Router>{() => <Sidebar />}</Router>);
+  render(() => (
+    <Router>
+      {() => (
+        <SidebarProvider>
+          <AppSidebar />
+        </SidebarProvider>
+      )}
+    </Router>
+  ));
 }
 
 const link = (name: string) => screen.findByRole('link', { name });
@@ -59,11 +63,11 @@ describe('<Sidebar />', () => {
       renderAt(url);
       const places = await link('Places');
       expect(places).toHaveAttribute('href', '/places/villages');
-      await waitFor(() => expect(places).toHaveClass('menu-active'));
+      await waitFor(() => expect(places).toHaveAttribute('aria-current', 'true'));
       cleanup();
     }
     renderAt('/records');
-    expect(await link('Places')).not.toHaveClass('menu-active');
+    expect(await link('Places')).not.toHaveAttribute('aria-current');
   });
 
   test('Users stays active on a user page, and Home does not', async () => {
@@ -78,25 +82,24 @@ describe('<Sidebar />', () => {
     expect(await link('Users')).not.toHaveAttribute('data-active');
   });
 
-  test('the fold button says what it does and tells the app; folded links keep their names as tips', async () => {
-    let toggles = 0;
-    render(() => <SidebarToggle collapsed={false} onToggle={() => toggles++} />);
+  test('the fold button says what it does and folds the sidebar', async () => {
+    render(() => (
+      <SidebarProvider>
+        <SidebarToggle shortcut={{ label: 'Ctrl+B', aria: 'Control+B' }} />
+      </SidebarProvider>
+    ));
     const fold = screen.getByRole('button', { name: 'Collapse menu' });
-    expect(fold).toHaveAttribute('aria-expanded', 'true');
     expect(fold).toHaveAttribute('aria-controls', 'app-nav');
+    expect(fold).toHaveAttribute('aria-keyshortcuts', 'Control+B');
+    expect(fold).toHaveAttribute('title', 'Collapse menu (Ctrl+B)');
     fireEvent.click(fold);
-    expect(toggles).toBe(1);
+    flush();
+    expect(screen.getByRole('button', { name: 'Expand menu' })).toBeInTheDocument();
     cleanup();
 
-    render(() => <SidebarToggle collapsed onToggle={() => {}} />);
-    expect(screen.getByRole('button', { name: 'Expand menu' })).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    cleanup();
-
+    // Folded, each link's name is in a tooltip (shadcn's SidebarMenuButton
+    // `tooltip`), opened from the link itself.
     renderAt('/');
-    expect(await link('Records')).toHaveAttribute('data-tip', 'Records');
-    expect(await link('Home')).toHaveClass('sidebar-collapsed:tooltip');
+    expect(await link('Records')).toHaveAttribute('data-sidebar', 'menu-button');
   });
 });

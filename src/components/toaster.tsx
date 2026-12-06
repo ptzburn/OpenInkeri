@@ -1,78 +1,39 @@
-import {
-  For,
-  type ParentProps,
-  createContext,
-  createSignal,
-  onSettled,
-  useContext,
-} from 'solid-js';
-import CloseIcon from '~icons/ri/close-line';
+import type { ParentProps } from 'solid-js';
+import { createContext, onSettled, useContext } from 'solid-js';
 
+import { Toaster, toast } from '~/components/ui/toast';
 import { m } from '~/paraglide/messages.js';
 
 // Short confirmations after an action, e.g. "Parish X deleted." on the list
-// a delete redirects to. The list lives in ToastProvider (one per app in the
-// browser, one per request on the server), not at module scope, which the
-// server would share between requests. Toasts only appear after a client-side
-// action: without JavaScript a form post reloads the page and shows none.
-
-interface Toast {
-  id: number;
-  message: string;
-}
+// a delete redirects to: shadcn's toasts, which close themselves after five
+// seconds unless pointed at. Their queue is the module's (Kobalte's
+// toaster), so they are shown only from the browser (an action's callback):
+// the server renders the empty region and never a toast. Without JavaScript
+// a form post reloads the page and shows none.
 
 /** How long a toast stays up, unless closed first. */
 const TOAST_MS = 5000;
 
-const ToastContext = createContext<(message: string) => void>();
+function show(message: string) {
+  toast.add({ title: message, type: 'success', duration: TOAST_MS, closeLabel: m.toast_close() });
+}
 
-/** Shows a short confirmation at the top of the page. Call during component setup. */
+const ToastContext = createContext<(message: string) => void>(show);
+
+/** Shows a short confirmation. Call during component setup; call what it returns from a handler. */
 export function useToast(): (message: string) => void {
   return useContext(ToastContext);
 }
 
-/** Provides useToast() to the app below it and shows its toasts above the page. */
+/** Provides useToast() to the app below it and shows its toasts over the page. */
 export function ToastProvider(props: ParentProps) {
-  const [toasts, setToasts] = createSignal<Toast[]>([], { name: 'toasts' });
-  let nextId = 0;
-  const show = (message: string) => {
-    const toast = { id: ++nextId, message };
-    setToasts((list) => [...list, toast]);
-  };
-  const dismiss = (id: number) => setToasts((list) => list.filter((toast) => toast.id !== id));
-
+  // The queue outlives the provider (it is the module's): a provider going
+  // away (a test's page) takes its toasts with it.
+  onSettled(() => () => toast.clear());
   return (
     <ToastContext value={show}>
       {props.children}
-      {/* A live region from the first render, so screen readers announce
-          the toasts added to it. Above the drawer's sidebar (z-10). */}
-      <div role="status" aria-live="polite" class="toast toast-top toast-center z-20">
-        <For each={toasts()}>
-          {(toast) => <ToastItem message={toast.message} onClose={() => dismiss(toast.id)} />}
-        </For>
-      </div>
+      <Toaster />
     </ToastContext>
-  );
-}
-
-function ToastItem(props: { message: string; onClose: () => void }) {
-  // Closes itself after TOAST_MS; the timer goes with the toast.
-  onSettled(() => {
-    const timer = setTimeout(() => props.onClose(), TOAST_MS);
-    return () => clearTimeout(timer);
-  });
-
-  return (
-    <div class="alert alert-success">
-      <span>{props.message}</span>
-      <button
-        type="button"
-        class="btn btn-circle btn-ghost btn-xs"
-        aria-label={m.toast_close()}
-        onClick={() => props.onClose()}
-      >
-        <CloseIcon class="size-4" aria-hidden="true" />
-      </button>
-    </div>
   );
 }

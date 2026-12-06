@@ -19,6 +19,9 @@ minimumReleaseAgeExclude:
   - solid-js
   - '@solidjs/*'
   - filesystem-routing
+  # The shadcn-solidjs components pin Kobalte 2.1.0, released 2026-12-05;
+  # remove this once it is a day old (from 2026-12-07).
+  - '@kobalte/core@2.1.0'
 catalog:
   vite: npm:@voidzero-dev/vite-plus-core@1.1.0
   vite-plus: 1.1.0

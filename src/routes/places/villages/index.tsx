@@ -1,6 +1,7 @@
 import { useSearchParams } from '@solidjs/router';
 import { defineFileRoute } from '@solidjs/router/fs';
 import { For, Show, createMemo, createSignal } from 'solid-js';
+import ChevronIcon from '~icons/ri/arrow-down-s-line';
 import CloseIcon from '~icons/ri/close-line';
 
 import type { QueryData } from '~/lib/query-data';
@@ -27,6 +28,9 @@ import {
   getPlaces,
 } from '~/data/places';
 import { DeleteDialog } from '~/components/form-fields';
+import { Badge } from '~/components/ui/badge';
+import { Button } from '~/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
 import { stringParams } from '~/lib/route-params';
 import { foldForSearch } from '~/lib/search-text';
 import { m } from '~/paraglide/messages.js';
@@ -112,10 +116,10 @@ export default function Villages() {
   const [deleting, setDeleting] = createSignal<PlaceRow | null>(null, {
     name: 'villages-deleting',
   });
-  let deleteDialog: HTMLDialogElement | undefined;
+  const [deleteOpen, setDeleteOpen] = createSignal(false, { name: 'villages-delete-open' });
   const askDelete = (place: PlaceRow) => {
     setDeleting(place);
-    deleteDialog?.showModal();
+    setDeleteOpen(true);
   };
 
   // Only localities here: parish churches are drawn as the localities they are.
@@ -163,16 +167,20 @@ export default function Villages() {
             </SearchBox>
             {/* The parish the list is narrowed to, which can be let go of. */}
             <Show when={search.parish}>
-              <span class="badge gap-1 self-start badge-soft">
+              <Badge variant="secondary" class="h-6 gap-0.5 self-start pr-0.5">
                 {m.villages_parish_filter({ parish: parishName() })}
-                <a
+                <Button
+                  as="a"
                   href={paths.places.villages({ q: search.q })}
+                  variant="ghost"
+                  size="icon-xs"
+                  class="size-5 rounded-full"
                   aria-label={m.villages_clear_filter()}
                   title={m.villages_clear_filter()}
                 >
-                  <CloseIcon class="size-4" aria-hidden="true" />
-                </a>
-              </span>
+                  <CloseIcon class="size-3" aria-hidden="true" />
+                </Button>
+              </Badge>
             </Show>
             {/* How many of all a search or a parish leaves, said to screen
                 readers as it changes; empty while the list is whole. */}
@@ -195,7 +203,7 @@ export default function Villages() {
           count={shown().length}
           empty={search.q ? m.villages_no_match({ search: search.q }) : m.villages_empty()}
         >
-          <ul ref={(el) => (rows = el)} class="list">
+          <ul ref={(el) => (rows = el)} class="flex flex-col gap-0.5">
             <For each={shown()} keyed={(place) => place.id}>
               {(place) => (
                 <PlaceListRow
@@ -223,28 +231,35 @@ export default function Villages() {
 
         {/* For admins: the spellings to add to a village, so their records link. */}
         <Show when={canEdit() && list()?.unlinked.length}>
-          <details class="collapse-arrow collapse max-w-xl border border-base-300 bg-base-100">
-            <summary class="collapse-title font-semibold">
-              {m.villages_unlinked_title()}{' '}
-              <span class="badge badge-sm">
+          {/* Folded until opened; forceMount keeps the spellings in the page. */}
+          <Collapsible forceMount class="group/unlinked shrink-0 rounded-lg border bg-background">
+            <CollapsibleTrigger class="flex w-full items-center gap-2 rounded-lg px-4 py-3 text-left text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+              {m.villages_unlinked_title()}
+              <Badge variant="secondary">
                 {list()?.unlinked.reduce((sum, u) => sum + u.records, 0)}
-              </span>
-            </summary>
-            <div class="collapse-content flex flex-col gap-3 text-sm">
-              <p class="text-base-content/70">{m.villages_unlinked_hint()}</p>
+              </Badge>
+              <ChevronIcon
+                class="ml-auto size-4 text-muted-foreground transition-transform group-data-expanded/unlinked:rotate-180"
+                aria-hidden="true"
+              />
+            </CollapsibleTrigger>
+            <CollapsibleContent class="flex flex-col gap-3 px-4 pb-4 text-sm data-closed:hidden">
+              <p class="text-muted-foreground">{m.villages_unlinked_hint()}</p>
               <ul class="flex flex-wrap gap-2">
                 {/* Keyed by text: a reload after a save returns new objects. */}
                 <For each={list()?.unlinked ?? []} keyed={(u) => u.text}>
                   {(u) => (
-                    <li class="badge gap-1 badge-outline">
-                      {u().text}
-                      <span class="text-base-content/60">{u().records}</span>
+                    <li>
+                      <Badge variant="outline">
+                        {u().text}
+                        <span class="text-muted-foreground">{u().records}</span>
+                      </Badge>
                     </li>
                   )}
                 </For>
               </ul>
-            </div>
-          </details>
+            </CollapsibleContent>
+          </Collapsible>
         </Show>
         {/* One confirmation for the list, for the row whose menu asked. The
             delete returns to the list as it is, like a save. */}
@@ -256,7 +271,8 @@ export default function Villages() {
             title={m.place_delete()}
             text={m.place_delete_text()}
             deleted={m.place_deleted({ name: localName(namesOf(deleting()) ?? null) })}
-            ref={(el) => (deleteDialog = el)}
+            open={deleteOpen()}
+            onOpenChange={setDeleteOpen}
           >
             <input type="hidden" name="returnQ" value={search.q ?? ''} />
             <input type="hidden" name="returnParish" value={search.parish ?? ''} />
@@ -301,19 +317,19 @@ function PlaceListRow(props: {
     >
       <RowNames names={namesOf(props.place)}>
         <Show when={props.place.kind !== 'village'}>
-          <span class="badge badge-ghost badge-xs">{placeKindLabels[props.place.kind]()}</span>
+          <Badge variant="secondary">{placeKindLabels[props.place.kind]()}</Badge>
         </Show>
         {/* Not on the map: picking it moves nothing there. */}
         <Show when={!located()}>
-          <span class="text-xs text-warning">{coordinateStatusLabels.unknown()}</span>
+          <Badge variant="outline">{coordinateStatusLabels.unknown()}</Badge>
         </Show>
         <Show when={props.showParish && localName(props.place.parish)}>
-          {(parish) => <span class="text-xs text-base-content/60">{parish()}</span>}
+          {(parish) => <span class="text-xs text-muted-foreground">{parish()}</span>}
         </Show>
       </RowNames>
       <Show when={matched()}>
         {(spelling) => (
-          <span class="text-xs text-base-content/60">
+          <span class="text-xs text-muted-foreground">
             {m.villages_also_written({ spelling: spelling() })}
           </span>
         )}

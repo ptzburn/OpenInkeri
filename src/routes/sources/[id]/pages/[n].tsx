@@ -14,17 +14,15 @@ import RemoveIcon from '~icons/ri/delete-bin-line';
 
 import type { QueryData } from '~/lib/query-data';
 import { useCanEdit } from '~/components/list-page';
+import { NavTab, NavTabs } from '~/components/nav-tabs';
 import PageRecords, { recordTitle } from '~/components/page-records';
 import type { RecordRow } from '~/data/records';
 import RecordEditForm from '~/components/record-edit-form';
 import { getPageRecords } from '~/data/records';
-import {
-  DeleteDialog,
-  FormActions,
-  TextInput,
-  invokerCommands,
-  useEditForm,
-} from '~/components/form-fields';
+import { DeleteDialog, FormActions, TextInput, useEditForm } from '~/components/form-fields';
+import { Badge } from '~/components/ui/badge';
+import { Button } from '~/components/ui/button';
+import { ButtonGroup, ButtonGroupText } from '~/components/ui/button-group';
 import {
   type SourcePageRow,
   deleteSourcePage,
@@ -262,48 +260,51 @@ export default function SourcePage(props: RouteProps<'/sources/:id/pages/:n'>) {
             </Show>
             <section class="flex min-h-0 min-w-0 flex-col gap-3 p-2 lg:flex-1 lg:p-4">
               <nav class="flex flex-wrap items-center gap-2" aria-label={m.source_page_nav()}>
-                <a
+                <Button
+                  as="a"
                   href={paths.sources(a().source.id)()}
-                  class="btn btn-ghost btn-sm"
+                  variant="ghost"
+                  size="sm"
                   title={m.source_all_pages()}
                 >
-                  <GridIcon class="size-4" aria-hidden="true" />
-                  <span class="max-sm:sr-only">{m.source_all_pages()}</span>
-                </a>
-                <div class="join ml-auto">
+                  <GridIcon aria-hidden="true" />
+                  <span class={toolLabel}>{m.source_all_pages()}</span>
+                </Button>
+                <ButtonGroup class="ml-auto">
                   <PageLink href={a().prev} label={m.source_page_prev()}>
                     <PrevIcon class="size-5" aria-hidden="true" />
                   </PageLink>
-                  <span class="join-item flex items-center px-3 text-sm whitespace-nowrap tabular-nums">
+                  <ButtonGroupText class="font-normal whitespace-nowrap tabular-nums">
                     {pageName(a().page.position, a().page.label)}
-                    <span class="ml-2 text-base-content/60">
+                    <span class="text-muted-foreground">
                       {m.source_photo_of({ n: a().index + 1, count: a().source.pages.length })}
                     </span>
-                  </span>
+                  </ButtonGroupText>
                   <PageLink href={a().next} label={m.source_page_next()}>
                     <NextIcon class="size-5" aria-hidden="true" />
                   </PageLink>
-                </div>
-                <button
-                  type="button"
-                  class="btn btn-ghost btn-sm"
+                </ButtonGroup>
+                <Button
+                  variant="ghost"
+                  size="sm"
                   aria-pressed={zoomed() ? 'true' : 'false'}
+                  title={zoomed() ? m.source_page_fit() : m.source_page_full()}
                   onClick={toggleZoom}
                 >
-                  <Show when={zoomed()} fallback={<ZoomInIcon class="size-4" aria-hidden="true" />}>
-                    <ZoomOutIcon class="size-4" aria-hidden="true" />
+                  <Show when={zoomed()} fallback={<ZoomInIcon aria-hidden="true" />}>
+                    <ZoomOutIcon aria-hidden="true" />
                   </Show>
-                  <span class="max-sm:sr-only">
+                  <span class={toolLabel}>
                     {zoomed() ? m.source_page_fit() : m.source_page_full()}
                   </span>
-                </button>
+                </Button>
                 <Show when={canEdit()}>
                   <RemovePhoto page={a().page} records={records()?.records.length ?? 0} />
                 </Show>
               </nav>
               <div
                 class={[
-                  'min-h-0 rounded-box bg-base-200 transition-opacity lg:flex-1',
+                  'min-h-0 rounded-lg bg-muted transition-opacity lg:flex-1',
                   zoomed()
                     ? 'max-h-[75dvh] overflow-auto lg:max-h-none'
                     : 'flex items-start justify-center overflow-hidden',
@@ -336,11 +337,11 @@ export default function SourcePage(props: RouteProps<'/sources/:id/pages/:n'>) {
                         class="pointer-events-none absolute inset-x-0 border-t-2 border-dashed border-primary"
                         style={{ top: `${guide().y * 100}%` }}
                       >
-                        <span class="absolute right-2 -translate-y-1/2 badge badge-sm badge-primary">
+                        <Badge class="absolute right-2 -translate-y-1/2">
                           {clickMarks(guide().y) === 'end'
                             ? m.source_page_mark_end()
                             : m.source_page_mark_here()}
-                        </span>
+                        </Badge>
                       </div>
                     )}
                   </Show>
@@ -371,9 +372,9 @@ export default function SourcePage(props: RouteProps<'/sources/:id/pages/:n'>) {
                         onMouseEnter={() => setHovered(band().id)}
                         onMouseLeave={() => setHovered(null)}
                       >
-                        <span class="absolute top-1 left-1 badge max-w-[60%] badge-sm badge-primary">
+                        <Badge class="absolute top-1 left-1 max-w-[60%]">
                           <span class="truncate">{band().label}</span>
-                        </span>
+                        </Badge>
                       </a>
                     )}
                   </For>
@@ -388,7 +389,7 @@ export default function SourcePage(props: RouteProps<'/sources/:id/pages/:n'>) {
               fallback={
                 <Show when={canEdit()}>
                   <aside
-                    class="border-base-300 p-4 max-lg:border-t lg:w-[30rem] lg:shrink-0 lg:border-l"
+                    class="p-4 max-lg:border-t lg:w-[30rem] lg:shrink-0 lg:border-l"
                     aria-label={m.source_page_column()}
                   >
                     <NumberPage page={a().page} />
@@ -397,34 +398,31 @@ export default function SourcePage(props: RouteProps<'/sources/:id/pages/:n'>) {
               }
             >
               <aside
-                class="flex min-h-0 flex-col border-base-300 max-lg:border-t lg:w-[30rem] lg:shrink-0 lg:border-l"
+                class="flex min-h-0 flex-col max-lg:border-t lg:w-[30rem] lg:shrink-0 lg:border-l"
                 aria-label={m.source_page_column()}
               >
-                <nav class="tabs-border tabs shrink-0 px-2" aria-label={m.source_page_column()}>
-                  <a
+                <NavTabs label={m.source_page_column()} class="mx-4 mt-4 w-auto shrink-0">
+                  <NavTab
                     href={pageHref(a().source.id, a().page.position)}
-                    class={['tab gap-2', { 'tab-active': !search.record }]}
-                    aria-current={search.record ? undefined : 'page'}
+                    current={!search.record}
                   >
                     {m.source_page_records()}
-                    <span class="badge badge-sm">{records()?.records.length ?? ''}</span>
-                  </a>
+                    <Badge variant="secondary">{records()?.records.length ?? ''}</Badge>
+                  </NavTab>
                   <Show when={canEdit()}>
-                    <a
-                      href={formHref(a(), 'new')}
-                      class={['tab gap-1', { 'tab-active': search.record === 'new' }]}
-                      aria-current={search.record === 'new' ? 'page' : undefined}
-                    >
-                      <AddIcon class="size-4" aria-hidden="true" />
+                    <NavTab href={formHref(a(), 'new')} current={search.record === 'new'}>
+                      <AddIcon aria-hidden="true" />
                       {m.records_add()}
-                    </a>
+                    </NavTab>
                     <Show when={idParam(search.record)}>
-                      <span class="tab-active tab" aria-current="page">
-                        {m.record_edit_title()}
-                      </span>
+                      {(id) => (
+                        <NavTab href={formHref(a(), String(id()))} current>
+                          {m.record_edit_title()}
+                        </NavTab>
+                      )}
                     </Show>
                   </Show>
-                </nav>
+                </NavTabs>
                 <div class="min-h-0 flex-1 px-4 pt-4 lg:overflow-y-auto">
                   {/* Keyed: each record (and each next one) gets a fresh form. */}
                   <Show
@@ -433,7 +431,7 @@ export default function SourcePage(props: RouteProps<'/sources/:id/pages/:n'>) {
                     fallback={
                       <Show
                         when={records()?.records.length}
-                        fallback={<p class="text-base-content/60">{m.source_page_no_records()}</p>}
+                        fallback={<p class="text-muted-foreground">{m.source_page_no_records()}</p>}
                       >
                         <div
                           class="transition-opacity"
@@ -486,43 +484,48 @@ function heightAt(event: MouseEvent & { currentTarget: HTMLImageElement }): numb
   return Math.min(1, Math.max(0, (event.clientY - box.top) / box.height));
 }
 
+// The photo's tools name themselves beside their icons where the row has
+// room for them: not on a phone, nor beside the records column until the
+// window is wide (their titles name them there).
+const toolLabel = 'max-sm:sr-only lg:max-2xl:sr-only';
+
 const pageHref = (source: number, position: number) =>
   paths.sources(source).pages(String(position))();
 
 /** Previous or next: a link, disabled (no href) at either end. */
 function PageLink(props: { href: string | undefined; label: string; children: JSX.Element }) {
   return (
-    <a
+    <Button
+      as="a"
       href={props.href}
-      class={['btn join-item btn-sm', { 'btn-disabled': !props.href }]}
+      variant="outline"
+      size="icon-sm"
       role="link"
       aria-disabled={props.href ? undefined : 'true'}
+      class="aria-disabled:pointer-events-none aria-disabled:opacity-50"
       aria-label={props.label}
       title={props.label}
     >
       {props.children}
-    </a>
+    </Button>
   );
 }
 
 // An admin's removal of the photo shown, once confirmed: the pages after it
 // move up, and the `records` transcribed from it stay, as the dialog says.
 function RemovePhoto(props: { page: SourcePageRow; records: number }) {
-  let dialog: HTMLDialogElement | undefined;
+  const [open, setOpen] = createSignal(false, { name: 'remove-photo-open' });
   return (
     <>
-      <button
-        type="button"
-        commandfor={`delete-${props.page.id}`}
-        command="show-modal"
-        class="btn text-error btn-ghost btn-sm"
-        onClick={() => {
-          if (!invokerCommands()) dialog?.showModal();
-        }}
+      <Button
+        variant="destructive"
+        size="sm"
+        title={m.source_photo_remove()}
+        onClick={() => setOpen(true)}
       >
-        <RemoveIcon class="size-4" aria-hidden="true" />
-        <span class="max-sm:sr-only">{m.source_photo_remove()}</span>
-      </button>
+        <RemoveIcon aria-hidden="true" />
+        <span class={toolLabel}>{m.source_photo_remove()}</span>
+      </Button>
       <DeleteDialog
         action={deleteSourcePage}
         id={props.page.id}
@@ -532,7 +535,8 @@ function RemovePhoto(props: { page: SourcePageRow; records: number }) {
           props.records ? m.source_photo_remove_records({ count: props.records }) : '',
         ].join(' ')}
         deleted={m.source_photo_removed()}
-        ref={(el) => (dialog = el)}
+        open={open()}
+        onOpenChange={setOpen}
       >
         <input type="hidden" name="key" value={props.page.key} />
       </DeleteDialog>
@@ -550,7 +554,7 @@ function NumberPage(props: { page: SourcePageRow }) {
   );
   return (
     <form method="post" action={numberSourcePage} class="group flex flex-col gap-3">
-      <p class="text-sm text-base-content/70">{m.source_page_unnumbered()}</p>
+      <p class="text-sm text-muted-foreground">{m.source_page_unnumbered()}</p>
       <input type="hidden" name="id" value={props.page.id} />
       <input type="hidden" name="key" value={props.page.key} />
       <TextInput

@@ -9,10 +9,23 @@ import { Show, createMemo, isPending } from 'solid-js';
 import { env } from 'virtual:solid-env/client';
 import BackIcon from '~icons/ri/arrow-left-line';
 import CalendarIcon from '~icons/ri/calendar-line';
+import DoneIcon from '~icons/ri/checkbox-circle-line';
 import MailIcon from '~icons/ri/mail-line';
 import SettingsIcon from '~icons/ri/user-settings-line';
 
 import UserAvatar from '~/components/user-avatar';
+import { Alert, AlertDescription } from '~/components/ui/alert';
+import { Badge } from '~/components/ui/badge';
+import { Button } from '~/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '~/components/ui/card';
+import { Input } from '~/components/ui/input';
 import { FIELD_MAX } from '~/lib/field-limits';
 import type { ActionError } from '~/lib/form-error';
 import { formatDate } from '~/lib/format';
@@ -69,90 +82,119 @@ function UserAdmin(props: {
   const banError = () => errorOf(latest(bans)) ?? errorOf(latest(unbans));
 
   return (
-    <section class="flex max-w-xl flex-col gap-4" aria-labelledby="user-admin">
-      <div>
-        <h3 id="user-admin" class="text-lg font-semibold">
-          {m.user_admin_section()}
-        </h3>
-        <p class="text-sm text-base-content/60">{m.user_admin_delay()}</p>
-      </div>
-
-      <div class="flex flex-col gap-2">
-        <div class="flex flex-wrap gap-2">
-          <form
-            action={
-              props.user.isAdmin ? removeAdmin.with(props.user.id) : makeAdmin.with(props.user.id)
-            }
-            method="post"
-          >
-            <button type="submit" class="btn btn-sm">
-              {props.user.isAdmin ? m.user_remove_admin() : m.user_make_admin()}
-            </button>
-          </form>
-          <form action={signOutUser.with(props.user.id)} method="post">
-            <button type="submit" class="btn btn-sm">
-              {m.user_sign_out_everywhere()}
-            </button>
-          </form>
-        </div>
-        <Show when={roleError() ?? errorOf(signOut())}>
-          {(message) => (
-            <p role="alert" class="text-sm text-error">
-              {message()}
-            </p>
-          )}
-        </Show>
-        <Show when={signOut()?.result}>
-          <div role="status" class="alert alert-success alert-soft">
-            {m.user_signed_out_everywhere()}
-          </div>
-        </Show>
-      </div>
-
-      <div class="flex flex-col gap-3 rounded-box border border-error/40 p-4">
-        <Show
-          when={props.user.banned}
-          fallback={
-            <form action={banUser.with(props.user.id)} method="post">
-              <fieldset class="fieldset">
-                <legend class="fieldset-legend">{m.user_ban_title()}</legend>
-                <p class="text-sm">{m.user_ban_hint()}</p>
-                <div class="join">
-                  <input
-                    name="reason"
-                    maxlength={FIELD_MAX.line}
-                    class="input join-item w-full"
-                    placeholder={m.user_ban_reason()}
-                    aria-label={m.user_ban_reason()}
-                  />
-                  <button type="submit" class="btn join-item btn-error">
-                    {m.user_ban()}
-                  </button>
-                </div>
-              </fieldset>
+    <>
+      {/* Settings cards, as on the account page: what each is in its
+          header, its actions in its footer. */}
+      <section aria-labelledby="user-admin">
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h3 id="user-admin">{m.user_admin_section()}</h3>
+            </CardTitle>
+            <CardDescription>{m.user_admin_delay()}</CardDescription>
+          </CardHeader>
+          <Show when={roleError() ?? errorOf(signOut()) ?? signOut()?.result}>
+            <CardContent class="flex flex-col gap-3">
+              <Show when={roleError() ?? errorOf(signOut())}>
+                {(message) => (
+                  <p role="alert" class="text-sm text-destructive">
+                    {message()}
+                  </p>
+                )}
+              </Show>
+              <Show when={signOut()?.result}>
+                <Alert role="status">
+                  <DoneIcon aria-hidden="true" />
+                  <AlertDescription>{m.user_signed_out_everywhere()}</AlertDescription>
+                </Alert>
+              </Show>
+            </CardContent>
+          </Show>
+          <CardFooter class="flex-wrap justify-end gap-2 border-t">
+            <form action={signOutUser.with(props.user.id)} method="post">
+              <Button type="submit" variant="outline">
+                {m.user_sign_out_everywhere()}
+              </Button>
             </form>
-          }
-        >
-          <p class="text-sm">
-            {props.user.banReason
-              ? m.user_banned_because({ reason: props.user.banReason })
-              : m.user_banned()}
-          </p>
-          <form action={unbanUser.with(props.user.id)} method="post">
-            <button type="submit" class="btn btn-sm">
-              {m.user_unban()}
-            </button>
+            <form
+              action={
+                props.user.isAdmin ? removeAdmin.with(props.user.id) : makeAdmin.with(props.user.id)
+              }
+              method="post"
+            >
+              <Button type="submit" variant="outline">
+                {props.user.isAdmin ? m.user_remove_admin() : m.user_make_admin()}
+              </Button>
+            </form>
+          </CardFooter>
+        </Card>
+      </section>
+
+      <Show
+        when={props.user.banned}
+        fallback={
+          <form action={banUser.with(props.user.id)} method="post">
+            <Card>
+              <CardHeader>
+                <CardTitle>
+                  <h3>{m.user_ban_title()}</h3>
+                </CardTitle>
+                <CardDescription>{m.user_ban_hint()}</CardDescription>
+              </CardHeader>
+              <CardContent class="flex flex-col gap-3">
+                <Input
+                  name="reason"
+                  maxlength={FIELD_MAX.line}
+                  placeholder={m.user_ban_reason()}
+                  aria-label={m.user_ban_reason()}
+                />
+                <Show when={banError()}>
+                  {(message) => (
+                    <p role="alert" class="text-sm text-destructive">
+                      {message()}
+                    </p>
+                  )}
+                </Show>
+              </CardContent>
+              <CardFooter class="justify-end border-t">
+                <Button type="submit" variant="destructive">
+                  {m.user_ban()}
+                </Button>
+              </CardFooter>
+            </Card>
           </form>
-        </Show>
-        <Show when={banError()}>
-          {(message) => (
-            <p role="alert" class="text-sm text-error">
-              {message()}
-            </p>
-          )}
-        </Show>
-      </div>
-    </section>
+        }
+      >
+        <form action={unbanUser.with(props.user.id)} method="post">
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                <h3>
+                  {props.user.banReason
+                    ? m.user_banned_because({ reason: props.user.banReason })
+                    : m.user_banned()}
+                </h3>
+              </CardTitle>
+              <CardDescription>{m.user_ban_hint()}</CardDescription>
+            </CardHeader>
+            <Show when={banError()}>
+              {(message) => (
+                <CardContent>
+                  <p role="alert" class="text-sm text-destructive">
+                    {message()}
+                  </p>
+                </CardContent>
+              )}
+            </Show>
+            <CardFooter class="justify-end border-t">
+              <Button type="submit" variant="outline">
+                {m.user_unban()}
+              </Button>
+            </CardFooter>
+          </Card>
+        </form>
+      </Show>
+    </>
   );
 }
 
@@ -166,51 +208,63 @@ export default function User(props: RouteProps<'/users/:id'>) {
     <Show when={user()} fallback={<p class="p-6">{m.user_not_found()}</p>}>
       {(shown) => (
         <section
-          class="flex flex-1 flex-col gap-6 p-4 transition-opacity lg:p-8"
+          class="flex max-w-3xl flex-1 flex-col gap-6 p-4 transition-opacity md:p-6"
           style={{ opacity: isPending(user) ? 0.5 : 1 }}
         >
           <Title>{`${shown().name} - ${env.VITE_APP_NAME}`}</Title>
           {/* Below lg the list is hidden while a user is open; back keeps
               its search. */}
-          <a href={paths.users({ q: search.q })} class="btn self-start btn-ghost btn-sm lg:hidden">
-            <BackIcon class="size-4" aria-hidden="true" />
+          <Button
+            as="a"
+            href={paths.users({ q: search.q })}
+            variant="ghost"
+            size="sm"
+            class="self-start lg:hidden"
+          >
+            <BackIcon aria-hidden="true" />
             {m.user_back()}
-          </a>
+          </Button>
           <header class="flex items-center gap-4">
-            <UserAvatar name={shown().name} image={shown().image} class="w-20" />
-            <div class="min-w-0">
-              <h2 class="truncate text-2xl font-bold">{shown().name}</h2>
-              <div class="mt-1 flex flex-wrap gap-1">
+            <UserAvatar
+              name={shown().name}
+              image={shown().image}
+              class="size-16"
+              initialClass="text-xl"
+            />
+            <div class="flex min-w-0 flex-col gap-1">
+              <h2 class="flex flex-wrap items-center gap-2 text-2xl font-semibold tracking-tight">
+                <span class="truncate">{shown().name}</span>
                 <Show when={shown().isAdmin}>
-                  <span class="badge badge-soft">{m.user_badge_admin()}</span>
+                  <Badge variant="secondary">{m.user_badge_admin()}</Badge>
                 </Show>
                 <Show when={shown().banned}>
-                  <span class="badge badge-soft badge-error">{m.user_badge_banned()}</span>
+                  <Badge variant="destructive">{m.user_badge_banned()}</Badge>
                 </Show>
                 <Show when={shown().isMe}>
-                  <span class="badge badge-outline">{m.user_badge_you()}</span>
+                  <Badge variant="outline">{m.user_badge_you()}</Badge>
                 </Show>
-              </div>
+              </h2>
+              <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                <a
+                  href={`mailto:${shown().email}`}
+                  class="flex min-w-0 items-center gap-1.5 underline-offset-4 hover:underline"
+                >
+                  <MailIcon class="size-4 shrink-0" aria-hidden="true" />
+                  <span class="truncate">{shown().email}</span>
+                </a>
+                <span class="flex items-center gap-1.5">
+                  <CalendarIcon class="size-4 shrink-0" aria-hidden="true" />
+                  {m.user_joined({ date: formatDate(shown().createdAt) })}
+                </span>
+              </p>
             </div>
           </header>
-          <ul class="list max-w-xl rounded-box bg-base-200">
-            <li class="list-row items-center">
-              <MailIcon class="size-5 text-base-content/60" aria-hidden="true" />
-              <a href={`mailto:${shown().email}`} class="link truncate link-hover">
-                {shown().email}
-              </a>
-            </li>
-            <li class="list-row items-center">
-              <CalendarIcon class="size-5 text-base-content/60" aria-hidden="true" />
-              <span>{m.user_joined({ date: formatDate(shown().createdAt) })}</span>
-            </li>
-          </ul>
           {/* Your own details are edited on the account page. */}
           <Show when={shown().isMe} fallback={<UserAdmin user={shown()} />}>
-            <a href={paths.account()} class="btn self-start btn-sm">
-              <SettingsIcon class="size-4" aria-hidden="true" />
+            <Button as="a" href={paths.account()} variant="outline" size="sm" class="self-start">
+              <SettingsIcon aria-hidden="true" />
               {m.account_manage()}
-            </a>
+            </Button>
           </Show>
         </section>
       )}

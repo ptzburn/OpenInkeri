@@ -1,6 +1,11 @@
-import { For, Show, createSignal } from 'solid-js';
+import { For, Show, createSignal, createUniqueId } from 'solid-js';
+import ChevronIcon from '~icons/ri/arrow-down-s-line';
 
 import { type Fault, FieldError, ariaInvalid } from '~/components/form-fields';
+import { Badge } from '~/components/ui/badge';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
+import { Field, FieldLabel } from '~/components/ui/field';
+import { Input } from '~/components/ui/input';
 import { FIELD_MAX } from '~/lib/field-limits';
 import { splitName } from '~/lib/name-split';
 import { type NameField, nameFields } from '~/lib/record-people';
@@ -21,7 +26,7 @@ type Part = (typeof parts)[number][0];
  * given name, patronymic, surname and maiden name, which search and display
  * use. The parts are split from a name as it is typed (~/lib/name-split)
  * and shown on one line under the names; opening it shows them as fields to
- * correct a misread split. Once one is corrected, typing a name no longer
+ * correct a misread split (folded away, they still post). Once one is corrected, typing a name no longer
  * splits it, and "<prefix>.split" posts "manual" so the server keeps them;
  * otherwise the server splits typed names again (it knows more given names).
  * The names are fields of the parent's grid, two columns wide where it has
@@ -52,6 +57,9 @@ export default function NameFields(props: {
   const split = (lang: Lang) => parts.filter(([part]) => names()[`${part}${lang}`]);
   const partsInvalid = () =>
     nameFields.some((f) => !f.startsWith('name') && props.invalid(field(f)) !== undefined);
+  // The parts' fields are open as toggled, and open again when a refused
+  // save faults one of them.
+  const [open, setOpen] = createSignal(() => partsInvalid(), { name: 'name-parts-open' });
 
   const typed = (lang: Lang, text: string, form: HTMLFormElement | null) => {
     // The sex as the form now says, for the patronymic's ending.
@@ -90,30 +98,38 @@ export default function NameFields(props: {
         onInput={(text, form) => typed('Fi', text, form)}
       />
       <input type="hidden" name={field('split')} value={corrected() ? 'manual' : 'auto'} />
-      <details class="mb-2 text-sm @sm:col-span-2 @3xl:col-span-4" open={partsInvalid()}>
-        <summary class="cursor-pointer">
-          <span class="font-medium">{m.record_edit_name_parts()}</span>
-          <Show when={corrected()}>
-            <span class="ml-2 badge badge-soft badge-sm">{m.record_edit_split_corrected()}</span>
-          </Show>
+      <Collapsible
+        forceMount
+        open={open()}
+        onOpenChange={setOpen}
+        class="text-sm @sm:col-span-2 @3xl:col-span-4"
+      >
+        {/* The line of parts is what opens their fields. */}
+        <CollapsibleTrigger class="group/trigger flex w-full flex-col items-start gap-1 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          <span class="flex items-center gap-2 font-medium">
+            {m.record_edit_name_parts()}
+            <Show when={corrected()}>
+              <Badge variant="secondary">{m.record_edit_split_corrected()}</Badge>
+            </Show>
+          </span>
           <For each={['Ru', 'Fi'] as const}>
             {(lang) => (
               <Show when={names()[`name${lang}`].trim()}>
-                <span class="mt-1 block">
-                  <span class="text-base-content/60">
+                <span class="block">
+                  <span class="text-muted-foreground">
                     {lang === 'Ru' ? m.record_edit_part_ru() : latinLabel()}:{' '}
                   </span>
                   <Show
                     when={split(lang).length}
                     fallback={
-                      <span class="text-base-content/60 italic">{m.record_edit_split_none()}</span>
+                      <span class="text-muted-foreground italic">{m.record_edit_split_none()}</span>
                     }
                   >
                     <For each={split(lang)}>
                       {([part, label], i) => (
                         <>
                           <Show when={i() > 0}>{' · '}</Show>
-                          <span class="text-base-content/60">{label()} </span>
+                          <span class="text-muted-foreground">{label()} </span>
                           {names()[`${part}${lang}`]}
                         </>
                       )}
@@ -123,16 +139,22 @@ export default function NameFields(props: {
               </Show>
             )}
           </For>
-          <span class="mt-1 block link text-xs">{m.record_edit_split_correct()}</span>
-        </summary>
-        <div class="mt-2 grid grid-cols-[auto_1fr_1fr] items-center gap-x-3 gap-y-2">
+          <span class="flex items-center gap-0.5 text-xs underline-offset-4 group-hover/trigger:underline">
+            {m.record_edit_split_correct()}
+            <ChevronIcon
+              class="size-3.5 transition-transform group-data-expanded/trigger:rotate-180"
+              aria-hidden="true"
+            />
+          </span>
+        </CollapsibleTrigger>
+        <CollapsibleContent class="mt-3 grid grid-cols-[auto_1fr_1fr] items-start gap-x-3 gap-y-2 data-closed:hidden">
           <span />
-          <span class="text-xs text-base-content/60">{m.record_edit_part_ru()}</span>
-          <span class="text-xs text-base-content/60">{latinLabel()}</span>
+          <span class="text-xs text-muted-foreground">{m.record_edit_part_ru()}</span>
+          <span class="text-xs text-muted-foreground">{latinLabel()}</span>
           <For each={parts}>
             {([part, label]) => (
               <>
-                <span class="text-sm">{label()}</span>
+                <span class="flex h-8 items-center">{label()}</span>
                 <For each={['Ru', 'Fi'] as const}>
                   {(lang) => (
                     <NamePartInput
@@ -147,8 +169,8 @@ export default function NameFields(props: {
               </>
             )}
           </For>
-        </div>
-      </details>
+        </CollapsibleContent>
+      </Collapsible>
     </>
   );
 }
@@ -160,19 +182,21 @@ function NameInput(props: {
   invalid: Fault;
   onInput: (text: string, form: HTMLFormElement | null) => void;
 }) {
+  const id = createUniqueId();
   return (
-    <label class="fieldset @3xl:col-span-2">
-      <span class="fieldset-legend">{props.label}</span>
-      <input
+    <Field class="@3xl:col-span-2">
+      <FieldLabel for={id}>{props.label}</FieldLabel>
+      <Input
+        id={id}
         name={props.name}
         value={props.value}
         maxlength={FIELD_MAX.text}
-        class="validator input w-full"
+        class="peer"
         aria-invalid={ariaInvalid(props.invalid)}
         onInput={(e) => props.onInput(e.currentTarget.value, e.currentTarget.form)}
       />
       <FieldError fault={props.invalid} />
-    </label>
+    </Field>
   );
 }
 
@@ -185,13 +209,13 @@ function NamePartInput(props: {
   onInput: (text: string) => void;
 }) {
   return (
-    <div class="flex flex-col">
-      <input
+    <div class="flex flex-col gap-1">
+      <Input
         name={props.name}
         value={props.value}
         maxlength={FIELD_MAX.text}
         aria-label={props.label}
-        class="validator input input-sm w-full"
+        class="peer h-8"
         aria-invalid={ariaInvalid(props.invalid)}
         onInput={(e) => props.onInput(e.currentTarget.value)}
       />

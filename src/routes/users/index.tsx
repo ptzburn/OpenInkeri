@@ -5,6 +5,16 @@ import { env } from 'virtual:solid-env/client';
 
 import type { QueryData } from '~/lib/query-data';
 import UserAvatar from '~/components/user-avatar';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemMedia,
+  ItemTitle,
+} from '~/components/ui/item';
 import { formatDate } from '~/lib/format';
 import { getUsers } from '~/data/users';
 import { m } from '~/paraglide/messages.js';
@@ -35,39 +45,60 @@ export default function UsersIndex() {
   const newest = createMemo(() => users().slice(-5).reverse(), { name: 'overview-newest' });
 
   return (
-    <section class="flex flex-1 flex-col gap-8 p-4 lg:p-8">
+    <section class="flex flex-1 flex-col gap-6 p-4 md:p-6">
       <Title>{`${m.users_title()} - ${env.VITE_APP_NAME}`}</Title>
-      <h2 class="text-2xl font-bold">{m.users_overview()}</h2>
-      <div class="stats stats-vertical self-start bg-base-200 sm:stats-horizontal">
-        <div class="stat">
-          <div class="stat-title">{m.users_title()}</div>
-          <div class="stat-value">{users().length}</div>
-        </div>
-        <div class="stat">
-          <div class="stat-title">{m.users_stat_admins()}</div>
-          <div class="stat-value">{admins()}</div>
-        </div>
-        <div class="stat">
-          <div class="stat-title">{m.users_stat_banned()}</div>
-          <div class="stat-value">{banned()}</div>
-        </div>
+      <h2 class="text-2xl font-semibold tracking-tight">{m.users_overview()}</h2>
+      <div class="grid max-w-3xl grid-cols-1 gap-4 sm:grid-cols-3">
+        <Stat label={m.users_title()} value={users().length} />
+        <Stat label={m.users_stat_admins()} value={admins()} />
+        <Stat label={m.users_stat_banned()} value={banned()} />
       </div>
-      <div class="max-w-xl">
-        <h3 class="mb-2 text-lg font-semibold">{m.users_recently_joined()}</h3>
-        <ul class="list rounded-box bg-base-200">
-          <For each={newest()}>
-            {(user) => (
-              <li>
-                <a href={paths.users(user.id)} class="list-row items-center hover:bg-base-300">
-                  <UserAvatar name={user.name} image={user.image} class="w-8" />
-                  <span class="truncate font-medium">{user.name}</span>
-                  <span class="text-sm text-base-content/60">{formatDate(user.createdAt)}</span>
-                </a>
-              </li>
-            )}
-          </For>
-        </ul>
-      </div>
+      {/* As the dashboard's recent list: a card of rows, each a link. */}
+      <section class="max-w-3xl" aria-labelledby="users-recent">
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h3 id="users-recent">{m.users_recently_joined()}</h3>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ItemGroup>
+              <For each={newest()}>
+                {(user) => (
+                  <div role="listitem">
+                    <Item as="a" href={paths.users(user.id)} size="sm" class="flex-nowrap px-0">
+                      <ItemMedia>
+                        <UserAvatar name={user.name} image={user.image} class="size-9" />
+                      </ItemMedia>
+                      <ItemContent class="min-w-0">
+                        <ItemTitle class="w-full">
+                          <span class="truncate">{user.name}</span>
+                        </ItemTitle>
+                        <ItemDescription class="truncate">{user.email}</ItemDescription>
+                      </ItemContent>
+                      <ItemActions class="text-sm text-muted-foreground">
+                        {formatDate(user.createdAt)}
+                      </ItemActions>
+                    </Item>
+                  </div>
+                )}
+              </For>
+            </ItemGroup>
+          </CardContent>
+        </Card>
+      </section>
     </section>
+  );
+}
+
+/** One of the overview's counts: its label over the number. */
+function Stat(props: { label: string; value: number }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardDescription>{props.label}</CardDescription>
+        <CardTitle class="text-2xl font-semibold tabular-nums">{props.value}</CardTitle>
+      </CardHeader>
+    </Card>
   );
 }

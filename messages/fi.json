@@ -2,7 +2,6 @@
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "app_open_menu": "Avaa valikko",
   "breadcrumbs_label": "Murupolku",
-  "app_close_menu": "Sulje valikko",
   "toast_close": "Sulje",
   "app_loading": "Ladataan",
   "sidebar_language": "Kieli",
