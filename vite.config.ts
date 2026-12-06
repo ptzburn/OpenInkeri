@@ -80,10 +80,11 @@ export default defineConfig({
   ]),
   // Reads the `~/*` → src/* alias from tsconfig.json, so it's defined once.
   resolve: { tsconfigPaths: true },
-  // The map library is imported only when a locality form settles, so the
-  // scanner misses it and Vite would discover it mid-session (a reload,
-  // and a 504 on the first load). Optimized up front instead.
-  optimizeDeps: { include: ['maplibre-gl'] },
+  // The map library is imported only when a locality form settles, and
+  // pdf.js only when a PDF is picked for upload, so the scanner misses them
+  // and Vite would discover them mid-session (a reload, which empties the
+  // upload's list, and a 504 on the first load). Optimized up front instead.
+  optimizeDeps: { include: ['maplibre-gl', 'pdfjs-dist'] },
   environments: {
     ssr: {
       optimizeDeps: {
@@ -107,11 +108,16 @@ export default defineConfig({
           'better-auth/api',
           'better-auth/plugins',
           'better-auth/solid-start',
+          'class-variance-authority',
+          'clsx',
           'drizzle-orm',
           'drizzle-orm/d1',
           'drizzle-orm/sqlite-core',
           'filesystem-routing/api',
+          'maplibre-gl',
+          'pdfjs-dist',
           'solid-js',
+          'tailwind-merge',
           'valibot',
         ],
       },
