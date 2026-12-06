@@ -228,10 +228,8 @@ describe('a person', () => {
     expect(screen.getByRole('link', { name: 'Juho Varis' })).toHaveAttribute('href', '/people/3');
     expect(screen.getByText('Анна')).toHaveAttribute('title', 'not linked to a person yet');
     // Mentions, oldest first, with the role, record type and place.
-    const mentions = screen.getByRole('heading', {
-      name: 'Mentions in records',
-    }).nextElementSibling!;
-    const rows = within(mentions as HTMLElement).getAllByRole('listitem');
+    const mentions = screen.getByRole('region', { name: 'Mentions in records' });
+    const rows = within(mentions).getAllByRole('listitem');
     expect(rows[0]).toHaveTextContent('Child · Baptisms');
     expect(rows[0]).toHaveTextContent('Korkka');
     expect(rows[1]).toHaveTextContent('Bride · Marriages');
@@ -260,8 +258,7 @@ describe('a person', () => {
   test('an admin sees possible mentions with the reasons, and links one', async () => {
     me.current = { isAdmin: true };
     renderAt('/people/1');
-    const section = (await screen.findByRole('heading', { name: 'Possible mentions' }))
-      .parentElement!;
+    const section = await screen.findByRole('region', { name: 'Possible mentions' });
     const row = (await within(section).findByText('Mother · Baptisms')).closest('li')!;
     expect(row).toHaveTextContent('same patronymic');
     expect(row).toHaveTextContent('same surname');

@@ -1,11 +1,14 @@
 import type { JSX } from '@solidjs/web';
-import { For, Show, createMemo, createSignal } from 'solid-js';
+import { For, Show, createMemo, createSignal, createUniqueId } from 'solid-js';
+import AddIcon from '~icons/ri/add-line';
+import ChevronIcon from '~icons/ri/arrow-down-s-line';
 import MarkedIcon from '~icons/ri/checkbox-circle-line';
 import CrosshairIcon from '~icons/ri/focus-3-line';
 
 import type { QueryData } from '~/lib/query-data';
 import { FIELD_MAX } from '~/lib/field-limits';
 import {
+  CheckboxField,
   DeleteSection,
   type Fault,
   FormActions,
@@ -26,6 +29,12 @@ import {
   sexLabels,
 } from '~/components/labels';
 import LeaveGuard from '~/components/leave-guard';
+import { Alert, AlertAction, AlertDescription } from '~/components/ui/alert';
+import { Button } from '~/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '~/components/ui/card';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
+import { Field, FieldLegend, FieldSet, FieldTitle } from '~/components/ui/field';
+import { ToggleGroup, ToggleGroupItem } from '~/components/ui/toggle-group';
 import { PARTIAL_DATE_PATTERN, formatPartialDate, localName, localTerm } from '~/lib/format';
 import {
   type RecordEditData,
@@ -50,6 +59,7 @@ import {
   personFieldsOf,
   sexOfRole,
 } from '~/lib/record-people';
+import { cn } from '~/lib/utils';
 import { m } from '~/paraglide/messages.js';
 import { paths } from '~/router';
 
@@ -311,23 +321,22 @@ export default function RecordEditForm(props: {
     <Show
       when={inSource() ? startSource() : undefined}
       fallback={
-        <div class="@sm:col-span-2">
-          <Select
-            name="sourceId"
-            label={m.record_edit_source()}
-            value={r.sourceId}
-            options={sourcesOf(r.kind).map((s) => ({ value: s.id, label: s.title }))}
-            invalid={invalid('sourceId')}
-          />
-        </div>
+        <Select
+          name="sourceId"
+          label={m.record_edit_source()}
+          value={r.sourceId}
+          options={sourcesOf(r.kind).map((s) => ({ value: s.id, label: s.title }))}
+          invalid={invalid('sourceId')}
+          class="@sm:col-span-2"
+        />
       }
     >
       {(source) => (
-        <div class="fieldset @sm:col-span-2">
-          <span class="fieldset-legend">{m.record_edit_source()}</span>
+        <Field class="@sm:col-span-2">
+          <FieldTitle>{m.record_edit_source()}</FieldTitle>
           <input type="hidden" name="sourceId" value={source().id} />
-          <p class="py-2 font-medium">{source().title}</p>
-        </div>
+          <p class="flex min-h-9 items-center text-sm font-medium">{source().title}</p>
+        </Field>
       )}
     </Show>
   );
@@ -337,17 +346,21 @@ export default function RecordEditForm(props: {
   // whom, the marks of the last columns), then notes and the entry's state.
   const baptismSections = (r: RecordEditData) => (
     <>
-      <div class="grid gap-x-4 @sm:grid-cols-2 @3xl:grid-cols-4">
-        {sourceField(r)}
-        <TextInput
-          name="page"
-          label={m.record_edit_page()}
-          value={r.page}
-          hint={m.record_edit_page_hint()}
-          maxlength={FIELD_MAX.line}
-          invalid={invalid('page')}
-        />
-      </div>
+      <Card size="sm">
+        <CardContent>
+          <div class={fieldGrid}>
+            {sourceField(r)}
+            <TextInput
+              name="page"
+              label={m.record_edit_page()}
+              value={r.page}
+              hint={m.record_edit_page_hint()}
+              maxlength={FIELD_MAX.line}
+              invalid={invalid('page')}
+            />
+          </div>
+        </CardContent>
+      </Card>
       <RegisterSection n={1} title={m.record_section_dates()}>
         <DateInput
           name="birthDate"
@@ -414,7 +427,7 @@ export default function RecordEditForm(props: {
             invalid={invalid}
           />
         </div>
-        <p class="text-sm text-base-content/60 @sm:col-span-2 @3xl:col-span-4">
+        <p class="text-sm text-muted-foreground @sm:col-span-2 @3xl:col-span-4">
           {m.record_edit_remove_hint()}
         </p>
       </RegisterSection>
@@ -441,9 +454,12 @@ export default function RecordEditForm(props: {
             invalid={invalid}
           />
         </div>
-        <details class="text-sm @sm:col-span-2 @3xl:col-span-4" open={!!r.baptism?.emergencyDate}>
-          <summary class="cursor-pointer py-1">{m.record_edit_emergency()}</summary>
-          <div class="grid gap-x-4 @sm:grid-cols-2">
+        <Fold
+          title={m.record_edit_emergency()}
+          open={!!r.baptism?.emergencyDate}
+          class="text-sm @sm:col-span-2 @3xl:col-span-4"
+        >
+          <div class="grid gap-4 pt-2 @sm:grid-cols-2">
             <DateInput
               name="emergencyDate"
               label={m.record_edit_emergency_date()}
@@ -451,7 +467,7 @@ export default function RecordEditForm(props: {
               invalid={invalid('emergencyDate')}
             />
           </div>
-        </details>
+        </Fold>
       </RegisterSection>
       <RegisterSection n={5} title={m.record_section_marks()}>
         <Choice
@@ -485,14 +501,13 @@ export default function RecordEditForm(props: {
           ]}
           invalid={invalid('multipleBirth')}
         />
-        <div class="fieldset flex flex-col justify-end pb-2">
-          <Checkbox
-            name="stillborn"
-            label={m.records_stillborn()}
-            checked={r.baptism?.stillborn ?? false}
-            onChange={(value) => setStillborn({ record: r, value })}
-          />
-        </div>
+        <CheckboxField
+          class={checkClass}
+          name="stillborn"
+          label={m.records_stillborn()}
+          defaultChecked={r.baptism?.stillborn ?? false}
+          onChange={(value) => setStillborn({ record: r, value })}
+        />
         {/* Stillborn: the death date is the birth, so it is said instead of
             asked, keeping any date stored. */}
         <Show
@@ -506,15 +521,17 @@ export default function RecordEditForm(props: {
             />
           }
         >
-          <div class="fieldset">
-            <span class="fieldset-legend">{m.record_edit_death_date()}</span>
+          <Field>
+            <FieldTitle>{m.record_edit_death_date()}</FieldTitle>
             <input
               type="hidden"
               name="child.deathDate"
               value={formatPartialDate(r.people.child?.deathDate)}
             />
-            <p class="py-2 text-sm text-base-content/60">{m.record_edit_death_stillborn()}</p>
-          </div>
+            <p class="flex min-h-9 items-center text-sm text-muted-foreground">
+              {m.record_edit_death_stillborn()}
+            </p>
+          </Field>
         </Show>
       </RegisterSection>
       <RegisterSection title={m.record_section_rest()}>
@@ -641,6 +658,7 @@ export default function RecordEditForm(props: {
                     text={r.placeText}
                     id={r.placeId}
                     lookup={places()}
+                    class="@sm:col-span-2"
                     invalid={invalid}
                   />
                 </Show>
@@ -652,6 +670,7 @@ export default function RecordEditForm(props: {
                     text={r.holding?.estateText}
                     id={r.holding?.estatePlaceId}
                     lookup={places()}
+                    class="@sm:col-span-2"
                     invalid={invalid}
                   />
                   <TextInput
@@ -663,9 +682,11 @@ export default function RecordEditForm(props: {
                 </Show>
               </Section>
 
-              <section class="flex flex-col gap-3">
-                <h2 class="text-lg font-semibold">{m.record_edit_people()}</h2>
-                <p class="text-sm text-base-content/60">{m.record_edit_remove_hint()}</p>
+              <section class="flex flex-col gap-4">
+                <div class="flex flex-col gap-1">
+                  <h2 class="text-lg font-semibold">{m.record_edit_people()}</h2>
+                  <p class="text-sm text-muted-foreground">{m.record_edit_remove_hint()}</p>
+                </div>
                 {/* A list's people, numbered in the form; then a register's,
                 one in each role. */}
                 <Show
@@ -719,47 +740,47 @@ export default function RecordEditForm(props: {
               </Show>
 
               {/* The rest: open when any of it is set, so nothing hides. */}
-              <details class="rounded-box border border-base-300 p-4" open={hasMore(r)}>
-                <summary class="cursor-pointer text-lg font-semibold">
-                  {m.record_edit_more()}
-                </summary>
-                <div class="mt-2 grid gap-x-4 @sm:grid-cols-2 @3xl:grid-cols-4">
-                  <Select
-                    name="status"
-                    label={m.record_edit_status()}
-                    value={r.status}
-                    options={recordStatuses.map((s) => ({
-                      value: s,
-                      label: recordStatusLabels[s](),
-                    }))}
-                    invalid={invalid('status')}
-                  />
-                  <Show when={r.kind === 'deaths'}>
-                    <TextInput
-                      name="burialPlaceText"
-                      label={m.record_edit_burial_place()}
-                      value={r.death?.burialPlaceText}
-                      invalid={invalid('burialPlaceText')}
-                    />
-                    <div class="fieldset flex flex-col justify-end gap-2 pb-2">
-                      <Checkbox
-                        name="stillborn"
-                        label={m.records_stillborn()}
-                        checked={r.death?.stillborn ?? false}
+              <Card size="sm">
+                <CardContent>
+                  <Fold title={m.record_edit_more()} open={hasMore(r)} large>
+                    <div class={cn(fieldGrid, 'pt-4')}>
+                      <Select
+                        name="status"
+                        label={m.record_edit_status()}
+                        value={r.status}
+                        options={recordStatuses.map((s) => ({
+                          value: s,
+                          label: recordStatusLabels[s](),
+                        }))}
+                        invalid={invalid('status')}
+                      />
+                      <Show when={r.kind === 'deaths'}>
+                        <TextInput
+                          name="burialPlaceText"
+                          label={m.record_edit_burial_place()}
+                          value={r.death?.burialPlaceText}
+                          invalid={invalid('burialPlaceText')}
+                        />
+                        <CheckboxField
+                          class={checkClass}
+                          name="stillborn"
+                          label={m.records_stillborn()}
+                          defaultChecked={r.death?.stillborn ?? false}
+                        />
+                      </Show>
+                      <TextArea
+                        name="note"
+                        label={m.records_col_note()}
+                        value={r.note}
+                        rows={3}
+                        maxlength={FIELD_MAX.text}
+                        invalid={invalid('note')}
+                        class="@sm:col-span-2 @3xl:col-span-4"
                       />
                     </div>
-                  </Show>
-                  <TextArea
-                    name="note"
-                    label={m.records_col_note()}
-                    value={r.note}
-                    rows={3}
-                    maxlength={FIELD_MAX.text}
-                    invalid={invalid('note')}
-                    class="@sm:col-span-2 @3xl:col-span-4"
-                  />
-                </div>
-              </details>
+                  </Fold>
+                </CardContent>
+              </Card>
             </Show>
 
             {/* Kept in view at the bottom of the window while scrolling. */}
@@ -853,9 +874,10 @@ function ListPeople(props: {
           />
         )}
       </For>
-      <button type="button" class="btn self-start" onClick={() => setAdded((n) => n + 1)}>
+      <Button variant="outline" class="self-start" onClick={() => setAdded((n) => n + 1)}>
+        <AddIcon aria-hidden="true" />
         {m.record_edit_add_person()}
-      </button>
+      </Button>
     </>
   );
 }
@@ -895,7 +917,8 @@ function PersonFields(props: {
   const swedish = () => props.latin === 'sv';
 
   // One field's input; a place or a relation takes its id and text fields
-  // together, drawn at the id.
+  // together, drawn at the id. A place is two columns wide: a name may be
+  // long, and a new one's fields open under it.
   const input = (f: PersonField) => {
     switch (f) {
       case 'sex':
@@ -921,13 +944,12 @@ function PersonFields(props: {
         );
       case 'hasWife':
         return (
-          <div class="fieldset flex flex-col justify-end pb-2">
-            <Checkbox
-              name={field('hasWife')}
-              label={m.record_edit_has_wife()}
-              checked={props.person?.hasWife ?? false}
-            />
-          </div>
+          <CheckboxField
+            class={checkClass}
+            name={field('hasWife')}
+            label={m.record_edit_has_wife()}
+            defaultChecked={props.person?.hasWife ?? false}
+          />
         );
       case 'relationTermId':
         return (
@@ -952,6 +974,7 @@ function PersonFields(props: {
             text={props.person?.[`${place}Text`]}
             id={props.person?.[`${place}Id`]}
             lookup={props.places}
+            class="@sm:col-span-2"
             invalid={props.invalid}
           />
         );
@@ -972,31 +995,32 @@ function PersonFields(props: {
     }
   };
 
-  return (
-    <fieldset class={['fieldset', !props.plain && 'rounded-box border border-base-300 p-4']}>
-      <legend
-        class={[
-          'fieldset-legend',
-          props.plain && 'text-xs tracking-wide text-base-content/70 uppercase',
-        ]}
+  const fieldSet = () => (
+    <FieldSet class="gap-4">
+      <FieldLegend
+        variant={props.plain ? 'label' : 'legend'}
+        class={cn(props.plain && 'text-xs tracking-wide text-muted-foreground uppercase')}
       >
         {props.legend}
-      </legend>
+      </FieldLegend>
       <Show when={props.person}>
         {(person) => <input type="hidden" name={field('id')} value={person().id} />}
       </Show>
       {/* The person this mention is linked to. */}
       <Show when={props.person?.person}>
         {(linked) => (
-          <p class="mb-2 text-sm">
+          <p class="text-sm">
             {m.record_edit_person()}:{' '}
-            <a href={paths.people(linked().id)()} class="link font-medium">
+            <a
+              href={paths.people(linked().id)()}
+              class="font-medium underline underline-offset-4 hover:text-muted-foreground"
+            >
               {localName(linked().name)}
             </a>
           </p>
         )}
       </Show>
-      <div class="grid gap-x-4 @sm:grid-cols-2 @3xl:grid-cols-4">
+      <div class={fieldGrid}>
         <NameFields
           prefix={props.prefix}
           value={value}
@@ -1010,35 +1034,60 @@ function PersonFields(props: {
           <PersonLinkField prefix={props.prefix} />
         </Show>
       </div>
-    </fieldset>
+    </FieldSet>
+  );
+
+  // In a box of its own, unless its section is one.
+  return (
+    <Show when={!props.plain} fallback={fieldSet()}>
+      <Card size="sm">
+        <CardContent>{fieldSet()}</CardContent>
+      </Card>
+    </Show>
   );
 }
 
-// `wide` lays short fields four to a row on large screens.
+// The grid of a form's fields, laid out by the form's width: one column,
+// then two, then four.
+const fieldGrid = 'grid gap-4 @sm:grid-cols-2 @3xl:grid-cols-4';
+
 // A section of a register's form: its place in the register's order (`n`;
 // none for what follows the columns) and what it asks.
 function RegisterSection(props: { n?: number; title: string; children: JSX.Element }) {
+  const id = createUniqueId();
   return (
-    <section class="flex flex-col gap-2 rounded-box border border-base-300 p-4">
-      <header class="flex items-center gap-3">
-        <span
-          aria-hidden="true"
-          class={[
-            'flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-bold',
-            props.n ? 'bg-base-content text-base-100' : 'bg-base-300',
-          ]}
-        >
-          {props.n ?? '+'}
-        </span>
-        <h2 class="font-semibold">{props.title}</h2>
-      </header>
-      <div class="grid gap-x-4 @sm:grid-cols-2 @3xl:grid-cols-4">{props.children}</div>
+    <section aria-labelledby={id}>
+      <Card size="sm">
+        <CardHeader>
+          <CardTitle class="flex items-center gap-3">
+            <span
+              aria-hidden="true"
+              class={cn(
+                'flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+                props.n ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground',
+              )}
+            >
+              {props.n ?? '+'}
+            </span>
+            <h2 id={id} class="font-semibold">
+              {props.title}
+            </h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div class={fieldGrid}>{props.children}</div>
+        </CardContent>
+      </Card>
     </section>
   );
 }
 
-// One of a few values as a row of buttons (radios): joined, or, with
-// `chips`, apart and wrapping.
+/**
+ * One of a few values as a row of toggle buttons that picks one, like
+ * radios: joined, or, with `chips`, apart and wrapping. The value goes in a
+ * hidden field named `name`; a click on the chosen one leaves it chosen.
+ * Before JavaScript loads it posts the record's value.
+ */
 function Choice(props: {
   name: string;
   label: string;
@@ -1047,76 +1096,124 @@ function Choice(props: {
   chips?: boolean;
   class?: string;
 }) {
+  // The record's value (the form is keyed by its record), then as clicked.
+  const [value, setValue] = createSignal(() => props.value, { name: 'choice' });
+  // The buttons are told apart by their place: a value may be ''.
+  const picked = () => String(props.options.findIndex((option) => option.value === value()));
   return (
-    <fieldset class={['fieldset', props.class]}>
-      <legend class="fieldset-legend">{props.label}</legend>
-      <div class={props.chips ? 'flex flex-wrap gap-1.5' : 'join w-full'}>
+    <FieldSet class={cn('gap-0', props.class)}>
+      <FieldLegend variant="label">{props.label}</FieldLegend>
+      <input type="hidden" name={props.name} value={value()} />
+      <ToggleGroup
+        value={picked()}
+        onChange={(key: string | null) => {
+          if (key !== null) setValue(props.options[Number(key)].value);
+        }}
+        variant="outline"
+        size="sm"
+        spacing={props.chips ? 1.5 : 0}
+        class={props.chips ? 'flex-wrap' : 'w-full'}
+      >
         <For each={props.options}>
-          {(option) => (
-            <input
-              type="radio"
-              name={props.name}
-              value={option.value}
-              aria-label={option.label}
-              checked={option.value === props.value}
-              class={['btn btn-sm', props.chips ? 'rounded-full' : 'join-item grow']}
-            />
+          {(option, i) => (
+            <ToggleGroupItem
+              value={String(i())}
+              class={props.chips ? undefined : 'min-w-0 flex-1 basis-0 truncate'}
+            >
+              {option.label}
+            </ToggleGroupItem>
           )}
         </For>
-      </div>
-    </fieldset>
+      </ToggleGroup>
+    </FieldSet>
   );
 }
 
+// A box to tick in a grid of fields: level with the inputs of its row from
+// two columns up.
+const checkClass = 'self-start @sm:mt-8 @sm:h-9';
+
+// `wide` lays short fields four to a row on large screens.
 function Section(props: { title: string; children: JSX.Element; wide?: boolean }) {
+  const id = createUniqueId();
   return (
-    <section class="flex flex-col gap-1">
-      <h2 class="text-lg font-semibold">{props.title}</h2>
-      <div class={['grid gap-x-4 @sm:grid-cols-2', props.wide && '@3xl:grid-cols-4']}>
-        {props.children}
-      </div>
+    <section aria-labelledby={id}>
+      <Card size="sm">
+        <CardHeader>
+          <CardTitle>
+            <h2 id={id}>{props.title}</h2>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div class={cn('grid gap-4 @sm:grid-cols-2', props.wide && '@3xl:grid-cols-4')}>
+            {props.children}
+          </div>
+        </CardContent>
+      </Card>
     </section>
+  );
+}
+
+/**
+ * What folds away until opened (`open`: it starts open), its fields staying
+ * in the form meanwhile, so they still post: a title that toggles it, with a
+ * chevron; `large` for a box's own title.
+ */
+function Fold(props: {
+  title: string;
+  open: boolean;
+  large?: boolean;
+  class?: string;
+  children: JSX.Element;
+}) {
+  return (
+    <Collapsible forceMount defaultOpen={props.open} class={props.class}>
+      <CollapsibleTrigger
+        as={Button}
+        variant="ghost"
+        size={props.large ? 'default' : 'sm'}
+        class={cn('group/trigger -ml-2.5', props.large && 'text-base font-semibold')}
+      >
+        {props.title}
+        <ChevronIcon
+          class="text-muted-foreground transition-transform group-data-expanded/trigger:rotate-180"
+          aria-hidden="true"
+        />
+      </CollapsibleTrigger>
+      <CollapsibleContent class="data-closed:hidden">{props.children}</CollapsibleContent>
+    </Collapsible>
   );
 }
 
 // How far the record is marked on its page's photo, and what to click next:
 // the form's first step beside the photo. Its start and end, or neither; a
 // save with only the start is refused, and says why here (`fault`) until
-// the end is marked.
+// the end is marked. A status, not an alert: it changes with each click.
 function PhotoMarkStatus(props: { marks: PhotoMarks; fault?: Fault; onClear?: () => void }) {
   const step = () =>
     props.marks.top === null ? 'none' : props.marks.bottom === null ? 'start' : 'both';
   const fault = () => (step() === 'both' ? undefined : props.fault);
   return (
-    <div
-      aria-live="polite"
-      class={[
-        'alert alert-soft text-sm',
-        fault()
-          ? 'alert-error'
-          : { none: 'alert-info', start: 'alert-warning', both: 'alert-success' }[step()],
-      ]}
-    >
-      <Show
-        when={step() === 'both'}
-        fallback={<CrosshairIcon class="size-5 shrink-0" aria-hidden="true" />}
-      >
-        <MarkedIcon class="size-5 shrink-0" aria-hidden="true" />
+    <Alert role={undefined} aria-live="polite" variant={fault() ? 'destructive' : 'default'}>
+      <Show when={step() === 'both'} fallback={<CrosshairIcon aria-hidden="true" />}>
+        <MarkedIcon aria-hidden="true" />
       </Show>
-      <span>
+      <AlertDescription>
         {fault() ??
           {
             none: m.record_mark_none(),
             start: m.record_mark_start(),
             both: m.record_mark_set(),
           }[step()]}
-      </span>
+      </AlertDescription>
       <Show when={step() !== 'none'}>
-        <button type="button" class="btn btn-ghost btn-xs" onClick={() => props.onClear?.()}>
-          {m.record_mark_clear()}
-        </button>
+        <AlertAction>
+          <Button variant="outline" size="xs" onClick={() => props.onClear?.()}>
+            {m.record_mark_clear()}
+          </Button>
+        </AlertAction>
       </Show>
-    </div>
+    </Alert>
   );
 }
 
@@ -1124,7 +1221,7 @@ function PhotoMarkStatus(props: { marks: PhotoMarks; fault?: Fault; onClear?: ()
 // by 1rem but at the bottom, where the bar keeps to its edge (a sticky bar
 // stops short of a scroller's padding, and the form showed under it).
 const panelSaveBarClass =
-  'sticky bottom-0 z-10 -mx-4 min-h-18 justify-center border-t border-base-300 bg-base-100 px-4 py-2';
+  'sticky bottom-0 z-10 -mx-4 min-h-16 justify-center border-t bg-background px-4 py-2';
 
 // Whether any of what the form folds away is set: then it starts open.
 const hasMore = (r: RecordEditData) =>
@@ -1149,25 +1246,5 @@ function DateInput(props: {
       hint={m.record_edit_date_hint()}
       invalid={props.invalid}
     />
-  );
-}
-
-function Checkbox(props: {
-  name: string;
-  label: string;
-  checked: boolean;
-  onChange?: (checked: boolean) => void;
-}) {
-  return (
-    <label class="label gap-2">
-      <input
-        type="checkbox"
-        name={props.name}
-        checked={props.checked}
-        class="checkbox checkbox-sm"
-        onChange={(event) => props.onChange?.(event.currentTarget.checked)}
-      />
-      {props.label}
-    </label>
   );
 }

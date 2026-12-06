@@ -1,0 +1,23 @@
+{
+  "$schema": "https://shadcn-solidjs.com/schema.json",
+  "style": "vega",
+  "tsx": true,
+  "tailwind": {
+    "config": "",
+    "css": "src/app.css",
+    "baseColor": "neutral",
+    "cssVariables": true,
+    "prefix": ""
+  },
+  "iconLibrary": "ri",
+  "aliases": {
+    "components": "~/components",
+    "utils": "~/lib/utils",
+    "ui": "~/components/ui",
+    "lib": "~/lib",
+    "hooks": "~/lib/hooks"
+  },
+  "registries": {
+    "@shadcn-solidjs": "https://shadcn-solidjs.com/r/styles/vega/icons/ri/{name}.json"
+  }
+}

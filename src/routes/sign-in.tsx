@@ -5,6 +5,9 @@ import { For, Show, createMemo } from 'solid-js';
 import { env } from 'virtual:solid-env/client';
 
 import AuthProviderIcon from '~/components/auth-provider-icon';
+import { Alert, AlertDescription } from '~/components/ui/alert';
+import { Button } from '~/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '~/components/ui/card';
 import { signInContinueLabels } from '~/components/labels';
 import { getSignInProviders, signIn } from '~/data/session';
 import type { ActionError } from '~/lib/form-error';
@@ -48,30 +51,38 @@ export default function SignIn() {
     (search.error ? callbackError(search.error) : undefined);
 
   return (
-    <main class="mx-auto w-full max-w-sm px-4 py-12 text-center">
+    // shadcn's login block: a card in the middle of the page, its title and
+    // what signing in does above the providers.
+    <main class="flex flex-1 items-center justify-center p-4 md:p-6">
       <Title>{`${m.account_sign_in()} - ${env.VITE_APP_NAME}`}</Title>
-      <h1 class="my-6 text-4xl font-bold">{m.account_sign_in()}</h1>
-      <div class="flex flex-col gap-4">
-        <Show when={error()}>
-          {(message) => (
-            <div role="alert" class="alert alert-error alert-soft">
-              {message()}
-            </div>
-          )}
-        </Show>
-        <For each={providers()}>
-          {(provider) => (
-            // Posts to the server function before JavaScript loads too.
-            <form method="post" action={signIn.with(provider)}>
-              <button type="submit" class="btn btn-block btn-neutral">
-                <AuthProviderIcon provider={provider} class="size-5" />
-                {signInContinueLabels[provider]()}
-              </button>
-            </form>
-          )}
-        </For>
-      </div>
-      <p class="mt-6 text-sm text-base-content/70">{m.sign_in_first_time()}</p>
+      <Card class="w-full max-w-sm">
+        <CardHeader class="text-center">
+          <CardTitle class="text-xl">
+            <h1>{m.account_sign_in()}</h1>
+          </CardTitle>
+          <CardDescription>{m.sign_in_first_time()}</CardDescription>
+        </CardHeader>
+        <CardContent class="flex flex-col gap-4">
+          <Show when={error()}>
+            {(message) => (
+              <Alert variant="destructive">
+                <AlertDescription>{message()}</AlertDescription>
+              </Alert>
+            )}
+          </Show>
+          <For each={providers()}>
+            {(provider) => (
+              // Posts to the server function before JavaScript loads too.
+              <form method="post" action={signIn.with(provider)}>
+                <Button type="submit" variant="outline" class="w-full">
+                  <AuthProviderIcon provider={provider} />
+                  {signInContinueLabels[provider]()}
+                </Button>
+              </form>
+            )}
+          </For>
+        </CardContent>
+      </Card>
     </main>
   );
 }

@@ -1,26 +1,20 @@
-import { Show } from 'solid-js';
+import { Avatar, AvatarFallback, AvatarImage } from '~/components/ui/avatar';
 
-// A user's round avatar: the picture from the provider they signed up with, or their initial on a neutral
-// disc when they have none. `class` sizes it (e.g. "w-8").
-export default function UserAvatar(props: { name: string; image?: string | null; class: string }) {
+// A user's round avatar: the picture from the provider they signed up with,
+// or their initial when they have none (or it fails to load). `class` sizes
+// it (e.g. "size-8"); a large one sizes the initial too (`initialClass`).
+export default function UserAvatar(props: {
+  name: string;
+  image?: string | null;
+  class?: string;
+  initialClass?: string;
+}) {
   return (
-    <Show
-      when={props.image}
-      fallback={
-        <div class="avatar avatar-placeholder">
-          <div class={['rounded-full bg-neutral text-neutral-content', props.class]}>
-            <span>{props.name.charAt(0).toUpperCase()}</span>
-          </div>
-        </div>
-      }
-    >
-      {(image) => (
-        <div class="avatar">
-          <div class={['rounded-full', props.class]}>
-            <img src={image()} alt="" referrerpolicy="no-referrer" />
-          </div>
-        </div>
-      )}
-    </Show>
+    <Avatar class={props.class}>
+      <AvatarImage src={props.image ?? undefined} alt="" referrerpolicy="no-referrer" />
+      <AvatarFallback class={props.initialClass}>
+        {props.name.charAt(0).toUpperCase()}
+      </AvatarFallback>
+    </Avatar>
   );
 }

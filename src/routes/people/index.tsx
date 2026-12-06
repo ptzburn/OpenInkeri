@@ -47,7 +47,7 @@ export default function People() {
 
   return (
     <ListPage title={m.people_title()} aside={<CountBadge count={list()?.total} />}>
-      <p class="max-w-3xl text-sm text-base-content/70">{m.people_intro()}</p>
+      <p class="max-w-3xl text-sm text-muted-foreground">{m.people_intro()}</p>
       <SearchBox
         value={search.q}
         onSearch={searchFor}

@@ -12,6 +12,11 @@ import FolderIcon from '~icons/ri/folder-add-line';
 import AddIcon from '~icons/ri/image-add-line';
 
 import { TableBox } from '~/components/list-page';
+import { Button } from '~/components/ui/button';
+import { Card, CardContent } from '~/components/ui/card';
+import { Input } from '~/components/ui/input';
+import { Spinner } from '~/components/ui/spinner';
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { getSourcePages } from '~/data/sources';
 import { FIELD_MAX } from '~/lib/field-limits';
 import {
@@ -21,6 +26,7 @@ import {
   pageLabelOf,
   pageUploadUrl,
 } from '~/lib/photos';
+import { cn } from '~/lib/utils';
 import { m } from '~/paraglide/messages.js';
 
 type Status = 'waiting' | 'uploading' | 'added' | 'skipped' | 'failed';
@@ -156,24 +162,24 @@ export default function PageUpload(props: { sourceId: number }) {
   return (
     <>
       <div class="flex flex-wrap gap-2">
-        <button
-          type="button"
-          class="btn btn-sm"
+        <Button
+          variant="outline"
+          size="sm"
           disabled={running()}
           onClick={() => photosInput?.click()}
         >
-          <AddIcon class="size-4" aria-hidden="true" />
+          <AddIcon aria-hidden="true" />
           {m.source_photos_add()}
-        </button>
-        <button
-          type="button"
-          class="btn btn-sm"
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
           disabled={running()}
           onClick={() => folderInput?.click()}
         >
-          <FolderIcon class="size-4" aria-hidden="true" />
+          <FolderIcon aria-hidden="true" />
           {m.source_photos_add_folder()}
-        </button>
+        </Button>
         <input
           ref={(el) => (photosInput = el)}
           type="file"
@@ -195,98 +201,94 @@ export default function PageUpload(props: { sourceId: number }) {
         />
       </div>
       <Show when={rows.length}>
-        <section
-          class="flex flex-col gap-3 rounded-box border border-base-300 p-4"
-          aria-label={m.source_photos_add()}
-        >
-          <p class="text-sm text-base-content/70">{m.source_photos_hint()}</p>
-          <TableBox>
-            <thead>
-              <tr>
-                <th>{m.source_photos_col_file()}</th>
-                <th>{m.record_edit_page()}</th>
-                <th>{m.source_photos_col_status()}</th>
-              </tr>
-            </thead>
-            <tbody>
-              <For each={rows} keyed={(row) => row.id}>
-                {(row) => (
-                  <tr>
-                    <td class="max-w-64 truncate" title={row().file.name}>
-                      {row().file.name}
-                    </td>
-                    <td>
-                      <input
-                        class="input input-sm w-28"
-                        value={row().label}
-                        maxlength={FIELD_MAX.line}
-                        disabled={row().status !== 'waiting'}
-                        aria-label={`${m.record_edit_page()}: ${row().file.name}`}
-                        onInput={(event) => update(row().id, { label: event.currentTarget.value })}
-                      />
-                    </td>
-                    <td
-                      class={[
-                        'whitespace-nowrap',
-                        {
-                          'text-error': row().status === 'failed',
-                          'text-success': row().status === 'added',
-                          'text-base-content/60': row().status === 'waiting',
-                        },
-                      ]}
+        <section aria-label={m.source_photos_add()}>
+          <Card size="sm">
+            <CardContent class="flex flex-col gap-3">
+              <p class="text-sm text-muted-foreground">{m.source_photos_hint()}</p>
+              <TableBox>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{m.source_photos_col_file()}</TableHead>
+                    <TableHead>{m.record_edit_page()}</TableHead>
+                    <TableHead>{m.source_photos_col_status()}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  <For each={rows} keyed={(row) => row.id}>
+                    {(row) => (
+                      <TableRow>
+                        <TableCell class="max-w-64 truncate" title={row().file.name}>
+                          {row().file.name}
+                        </TableCell>
+                        <TableCell>
+                          <Input
+                            class="h-8 w-28"
+                            value={row().label}
+                            maxlength={FIELD_MAX.line}
+                            disabled={row().status !== 'waiting'}
+                            aria-label={`${m.record_edit_page()}: ${row().file.name}`}
+                            onInput={(event) =>
+                              update(row().id, { label: event.currentTarget.value })
+                            }
+                          />
+                        </TableCell>
+                        <TableCell
+                          class={cn({
+                            'text-destructive': row().status === 'failed',
+                            'text-emerald-600 dark:text-emerald-500': row().status === 'added',
+                            'text-muted-foreground': row().status === 'waiting',
+                          })}
+                        >
+                          <span class="inline-flex items-center gap-1.5">
+                            <Show when={row().status === 'uploading'}>
+                              <Spinner aria-hidden="true" />
+                            </Show>
+                            {row().status === 'failed'
+                              ? row().message
+                              : statusLabels[row().status as Exclude<Status, 'failed'>]()}
+                          </span>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </For>
+                </TableBody>
+              </TableBox>
+              <Show when={finished()}>
+                <p role="status" class="text-sm">
+                  {m.source_photos_done({
+                    added: count('added'),
+                    skipped: count('skipped'),
+                    failed: count('failed'),
+                  })}
+                </p>
+              </Show>
+              <div class="flex flex-wrap justify-end gap-2">
+                <Show
+                  when={running()}
+                  fallback={
+                    <Button
+                      variant="outline"
+                      onClick={() => setRows((draft) => void (draft.length = 0))}
                     >
-                      <Show when={row().status === 'uploading'}>
-                        <span class="loading loading-xs loading-spinner" aria-hidden="true" />{' '}
-                      </Show>
-                      {row().status === 'failed'
-                        ? row().message
-                        : statusLabels[row().status as Exclude<Status, 'failed'>]()}
-                    </td>
-                  </tr>
-                )}
-              </For>
-            </tbody>
-          </TableBox>
-          <Show when={finished()}>
-            <p role="status" class="text-sm">
-              {m.source_photos_done({
-                added: count('added'),
-                skipped: count('skipped'),
-                failed: count('failed'),
-              })}
-            </p>
-          </Show>
-          <div class="flex flex-wrap justify-end gap-2">
-            <Show
-              when={running()}
-              fallback={
-                <button
-                  type="button"
-                  class="btn"
-                  onClick={() => setRows((draft) => void (draft.length = 0))}
+                      {finished() ? m.source_photos_close() : m.form_cancel()}
+                    </Button>
+                  }
                 >
-                  {finished() ? m.source_photos_close() : m.form_cancel()}
-                </button>
-              }
-            >
-              <button type="button" class="btn" onClick={() => (stopping = true)}>
-                {m.source_photos_stop()}
-              </button>
-            </Show>
-            <Show when={waiting() || running()}>
-              <button
-                type="button"
-                class="btn btn-primary"
-                disabled={running()}
-                onClick={() => void upload()}
-              >
-                <Show when={running()}>
-                  <span class="loading loading-sm loading-spinner" aria-hidden="true" />
+                  <Button variant="outline" onClick={() => (stopping = true)}>
+                    {m.source_photos_stop()}
+                  </Button>
                 </Show>
-                {m.source_photos_upload({ count: waiting() })}
-              </button>
-            </Show>
-          </div>
+                <Show when={waiting() || running()}>
+                  <Button disabled={running()} onClick={() => void upload()}>
+                    <Show when={running()}>
+                      <Spinner aria-hidden="true" />
+                    </Show>
+                    {m.source_photos_upload({ count: waiting() })}
+                  </Button>
+                </Show>
+              </div>
+            </CardContent>
+          </Card>
         </section>
       </Show>
     </>

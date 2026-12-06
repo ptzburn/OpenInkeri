@@ -12,9 +12,9 @@ import { env } from 'virtual:solid-env/client';
  */
 export default function EditPage(props: { title: string; children: JSX.Element }) {
   return (
-    <main class="flex min-w-0 flex-1 flex-col gap-4 p-4 lg:p-8">
+    <main class="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-6">
       <Title>{`${props.title} - ${env.VITE_APP_NAME}`}</Title>
-      <h1 class="text-2xl font-bold">{props.title}</h1>
+      <h1 class="text-2xl font-semibold tracking-tight">{props.title}</h1>
       {props.children}
     </main>
   );

@@ -1,11 +1,10 @@
 import { useMatch } from '@solidjs/router';
+import type { JSX } from '@solidjs/web';
 import { Loading, Show, createMemo } from 'solid-js';
 import Archive from '~icons/ri/archive-line';
-import Book from '~icons/ri/book-open-line';
 import Map from '~icons/ri/map-2-line';
 import MapPin from '~icons/ri/map-pin-2-line';
-import Fold from '~icons/ri/menu-fold-line';
-import Unfold from '~icons/ri/menu-unfold-line';
+import Book from '~icons/ri/book-open-line';
 import Team from '~icons/ri/team-line';
 import Group from '~icons/ri/group-line';
 // Typed client env, validated and baked in at build time (see env.ts).
@@ -13,119 +12,114 @@ import { env } from 'virtual:solid-env/client';
 
 import AccountMenu from '~/components/account-menu';
 import Logo from '~/components/logo';
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
+  SidebarTrigger,
+  useSidebar,
+} from '~/components/ui/sidebar';
 import { getCurrentUser } from '~/data/session';
 import { m } from '~/paraglide/messages.js';
 import { paths } from '~/router';
 
-// Folded (from lg up, see app.css), a link shows its icon and says its name
-// in a tooltip to the right.
-const folded = 'sidebar-collapsed:tooltip sidebar-collapsed:tooltip-right';
-
-// The drawer's sidebar: the app name, the navigation and, at the bottom,
-// the account corner. Links for signed-in users, or for admins, stay hidden
-// from everyone else; the pages and server functions guard themselves anyway.
-// From lg up the header's first button folds it to its icons (App keeps the
-// choice).
-export default function Sidebar() {
+/**
+ * The app's sidebar, composed as shadcn's sidebar-07 block: the app's name
+ * at the top, the navigation under its label, the user's menu at the
+ * bottom, and the rail along its edge. From md up it folds to its icons
+ * (the rail, the header's toggle, or ⌘B / Ctrl+B), each link then naming
+ * itself in a tooltip; below md it is a sheet over the page, which a link
+ * followed closes. Links for signed-in users, or for admins, stay hidden
+ * from everyone else; the pages and server functions guard themselves
+ * anyway.
+ */
+export default function AppSidebar() {
   const user = createMemo(() => getCurrentUser(), { name: 'sidebar-user' });
   const inPlaces = useMatch(() => '/places/*');
+  const sidebar = useSidebar();
+  const fold = () => (sidebar.open() ? m.sidebar_collapse() : m.sidebar_expand());
 
   return (
-    <aside class="flex min-h-full w-64 flex-col border-r border-base-300 bg-base-200 sidebar-collapsed:w-14">
-      {/* As tall as the header beside it (navbar: min-h-16), with the same
-          bottom border, so one line runs under both. Folded, the mark alone,
-          centred. */}
-      <div class="flex min-h-16 items-center border-b border-base-300 px-5 sidebar-collapsed:justify-center sidebar-collapsed:px-0">
-        <a
-          href={paths()}
-          class="flex items-center gap-2.5 text-xl font-bold"
-          aria-label={env.VITE_APP_NAME}
-        >
-          <Logo class="size-7 shrink-0" />
-          <span class="sidebar-collapsed:hidden">{env.VITE_APP_NAME}</span>
-        </a>
-      </div>
-      {/* The router marks a link data-active on its page and the pages under
-          it (Home only on itself), so Users stays lit on /users/:id. */}
-      <nav id="app-nav" aria-label={m.sidebar_nav_label()} class="grow">
-        <ul class="menu w-full gap-1">
-          <li>
-            <a
-              class={['data-active:menu-active', folded]}
-              data-tip={m.sidebar_home()}
-              href={paths()}
-            >
-              <Map class="size-5" aria-hidden="true" />
-              <span class="sidebar-collapsed:hidden">{m.sidebar_home()}</span>
-            </a>
-          </li>
-          <Loading>
-            <Show when={user()}>
-              <li>
-                <a
-                  class={['data-active:menu-active', folded]}
-                  data-tip={m.records_title()}
-                  href={paths.records()}
-                >
-                  <Book class="size-5" aria-hidden="true" />
-                  <span class="sidebar-collapsed:hidden">{m.records_title()}</span>
-                </a>
-              </li>
-              <li>
-                <a
-                  class={['data-active:menu-active', folded]}
-                  data-tip={m.people_title()}
-                  href={paths.people()}
-                >
-                  <Group class="size-5" aria-hidden="true" />
-                  <span class="sidebar-collapsed:hidden">{m.people_title()}</span>
-                </a>
-              </li>
-              <li>
-                <a
-                  class={['data-active:menu-active', folded]}
-                  data-tip={m.sources_title()}
-                  href={paths.sources()}
-                >
-                  <Archive class="size-5" aria-hidden="true" />
-                  <span class="sidebar-collapsed:hidden">{m.sources_title()}</span>
-                </a>
-              </li>
-              <li>
-                {/* Opens the villages tab, and stays lit on the parishes
-                    tab and the edit pages too. */}
-                <a
-                  class={[{ 'menu-active': !!inPlaces() }, folded]}
-                  data-tip={m.places_title()}
-                  href={paths.places.villages()}
-                >
-                  <MapPin class="size-5" aria-hidden="true" />
-                  <span class="sidebar-collapsed:hidden">{m.places_title()}</span>
-                </a>
-              </li>
-            </Show>
-            <Show when={user()?.isAdmin}>
-              <li>
-                <a
-                  class={['data-active:menu-active', folded]}
-                  data-tip={m.users_title()}
-                  href={paths.users()}
-                >
-                  <Team class="size-5" aria-hidden="true" />
-                  <span class="sidebar-collapsed:hidden">{m.users_title()}</span>
-                </a>
-              </li>
-            </Show>
-          </Loading>
-        </ul>
-      </nav>
-      {/* As tall as the forms' save bar (min-h-18, see FormActions'
-          callers), folded or not, so the line over it runs level with the
-          bar's. */}
-      <div class="flex min-h-18 items-center border-t border-base-300 px-4 sidebar-collapsed:px-1">
+    <Sidebar collapsible="icon" mobileTitle={m.sidebar_nav_label()}>
+      <SidebarHeader>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton as="a" href={paths()} size="lg">
+              {/* The mark is a full square itself: as big as the button lets an icon be. */}
+              <Logo class="size-8! shrink-0" />
+              <span class="truncate font-semibold">{env.VITE_APP_NAME}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarHeader>
+      <SidebarContent
+        onClick={(event: MouseEvent) => {
+          if ((event.target as Element).closest('a')) sidebar.setOpenMobile(false);
+        }}
+      >
+        <SidebarGroup>
+          <SidebarGroupLabel>{m.sidebar_nav_label()}</SidebarGroupLabel>
+          <nav id="app-nav" aria-label={m.sidebar_nav_label()}>
+            <SidebarMenu>
+              <NavLink href={paths()} label={m.sidebar_home()} icon={<Map />} />
+              <Loading>
+                <Show when={user()}>
+                  <NavLink href={paths.records()} label={m.records_title()} icon={<Book />} />
+                  <NavLink href={paths.people()} label={m.people_title()} icon={<Group />} />
+                  <NavLink href={paths.sources()} label={m.sources_title()} icon={<Archive />} />
+                  {/* Opens the villages tab, and stays lit on the parishes
+                      tab and the edit pages too (the router lights a link on
+                      its own page and the pages under it only). */}
+                  <NavLink
+                    href={paths.places.villages()}
+                    label={m.places_title()}
+                    icon={<MapPin />}
+                    section={!!inPlaces()}
+                  />
+                </Show>
+                <Show when={user()?.isAdmin}>
+                  <NavLink href={paths.users()} label={m.users_title()} icon={<Team />} />
+                </Show>
+              </Loading>
+            </SidebarMenu>
+          </nav>
+        </SidebarGroup>
+      </SidebarContent>
+      <SidebarFooter>
         <AccountMenu />
-      </div>
-    </aside>
+      </SidebarFooter>
+      <SidebarRail aria-label={fold()} title={fold()} />
+    </Sidebar>
+  );
+}
+
+/**
+ * A link of the sidebar's navigation, its name a tooltip when folded. The
+ * router marks it data-active on its page and the pages under it (Home only
+ * on itself), which lights it; `section` says the page is in its section
+ * (aria-current="true", which the router leaves alone), and lights it too.
+ */
+function NavLink(props: { href: string; label: string; icon: JSX.Element; section?: boolean }) {
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        as="a"
+        href={props.href}
+        tooltip={props.label}
+        aria-current={props.section ? 'true' : undefined}
+        class="aria-[current=true]:bg-sidebar-accent aria-[current=true]:font-medium aria-[current=true]:text-sidebar-accent-foreground"
+      >
+        {props.icon}
+        <span>{props.label}</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
   );
 }
 
@@ -136,30 +130,26 @@ export interface Shortcut {
 }
 
 /**
- * The header's button that folds the sidebar to its icons and back, from lg
- * up (below, the sidebar is a drawer); its title names the `shortcut` that
- * does the same, once the browser has said which.
+ * The header's button for the sidebar (shadcn's SidebarTrigger): from md up
+ * it folds the sidebar to its icons and back, below md it opens the sheet.
+ * Its title names the `shortcut` that does the same, once the browser has
+ * said which.
  */
-export function SidebarToggle(props: {
-  collapsed: boolean;
-  onToggle: () => void;
-  shortcut?: Shortcut | null;
-}) {
-  const label = () => (props.collapsed ? m.sidebar_expand() : m.sidebar_collapse());
+export function SidebarToggle(props: { shortcut?: Shortcut | null }) {
+  const sidebar = useSidebar();
+  const label = () =>
+    sidebar.isMobile()
+      ? m.app_open_menu()
+      : sidebar.open()
+        ? m.sidebar_collapse()
+        : m.sidebar_expand();
   return (
-    <button
-      type="button"
-      class="btn hidden shrink-0 btn-square btn-ghost lg:inline-flex"
-      aria-expanded={props.collapsed ? 'false' : 'true'}
+    <SidebarTrigger
+      class="-ml-1"
       aria-controls="app-nav"
       aria-label={label()}
       aria-keyshortcuts={props.shortcut?.aria}
       title={props.shortcut ? `${label()} (${props.shortcut.label})` : label()}
-      onClick={() => props.onToggle()}
-    >
-      <Show when={props.collapsed} fallback={<Fold class="size-5" aria-hidden="true" />}>
-        <Unfold class="size-5" aria-hidden="true" />
-      </Show>
-    </button>
+    />
   );
 }

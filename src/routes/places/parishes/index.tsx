@@ -87,10 +87,10 @@ export default function Parishes() {
   const [deleting, setDeleting] = createSignal<ParishRow | null>(null, {
     name: 'parishes-deleting',
   });
-  let deleteDialog: HTMLDialogElement | undefined;
+  const [deleteOpen, setDeleteOpen] = createSignal(false, { name: 'parishes-delete-open' });
   const askDelete = (parish: ParishRow) => {
     setDeleting(parish);
-    deleteDialog?.showModal();
+    setDeleteOpen(true);
   };
   const located = createMemo((): Promise<QueryData<typeof getPlaceMarkers>> => getPlaceMarkers(), {
     name: 'parishes-located',
@@ -171,7 +171,7 @@ export default function Parishes() {
           count={shown().length}
           empty={search.q ? m.parishes_no_match({ search: search.q }) : m.parishes_empty()}
         >
-          <ul ref={(el) => (rows = el)} class="list">
+          <ul ref={(el) => (rows = el)} class="flex flex-col gap-0.5">
             <For each={shown()} keyed={(parish) => parish.id}>
               {(parish) => (
                 <ParishListRow
@@ -205,7 +205,8 @@ export default function Parishes() {
             text={m.parish_delete_text()}
             inUse={deleting() ? parishInUse(deleting()!) : undefined}
             deleted={m.parish_deleted({ name: localName(namesOf(deleting()) ?? null) })}
-            ref={(el) => (deleteDialog = el)}
+            open={deleteOpen()}
+            onOpenChange={setDeleteOpen}
           />
         </Show>
       </MapPanel>
@@ -236,7 +237,7 @@ function ParishListRow(props: {
         props.selected && props.parish.villages ? (
           <a
             href={villagesOf(props.parish)}
-            class="link inline-flex items-center gap-0.5 text-sm link-hover link-primary"
+            class="inline-flex items-center gap-0.5 rounded-sm text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
           >
             {m.parishes_show_localities({ count: props.parish.villages })}
             <ArrowIcon class="size-4" aria-hidden="true" />
@@ -245,16 +246,16 @@ function ParishListRow(props: {
       }
     >
       <RowNames names={namesOf(props.parish)} />
-      <span class="text-xs text-base-content/60">
+      <span class="text-xs text-muted-foreground">
         {m.parish_delete_villages({ count: props.parish.villages })}
         <Show when={!props.onMap}>
           {' · '}
-          <span class="text-warning">{m.parishes_not_on_map()}</span>
+          {m.parishes_not_on_map()}
         </Show>
       </span>
       <Show when={props.parish.note}>
         {(note) => (
-          <span class="w-full truncate text-xs text-base-content/70" title={note()}>
+          <span class="w-full truncate text-xs text-muted-foreground" title={note()}>
             {note()}
           </span>
         )}

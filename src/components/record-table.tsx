@@ -10,9 +10,12 @@ import UnwedIcon from '~icons/ri/link-unlink';
 
 import EditLinkCell from '~/components/edit-link-cell';
 import { ActionsHeader, TableBox } from '~/components/list-page';
+import { Badge } from '~/components/ui/badge';
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import type { RecordRow } from '~/data/records';
 import { formatPartialDate, localName, localTerm } from '~/lib/format';
 import type { RecordKind } from '~/lib/record-kinds';
+import { cn } from '~/lib/utils';
 import { m } from '~/paraglide/messages.js';
 
 /** The table of `rows`, all of `kind`; `editHref` gives a row's edit link, for those who may edit. */
@@ -24,13 +27,13 @@ export default function RecordTable(props: {
 }) {
   return (
     <TableBox>
-      <thead>
-        <tr>
-          <For each={columns[props.kind]}>{(label) => <th>{label()}</th>}</For>
+      <TableHeader>
+        <TableRow>
+          <For each={columns[props.kind]}>{(label) => <TableHead>{label()}</TableHead>}</For>
           <ActionsHeader when={props.canEdit} />
-        </tr>
-      </thead>
-      <tbody>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {/* Keyed by id: a row already shown keeps its DOM across pages
             and searches. */}
         <For each={props.rows} keyed={(row) => row.id}>
@@ -42,7 +45,7 @@ export default function RecordTable(props: {
             />
           )}
         </For>
-      </tbody>
+      </TableBody>
     </TableBox>
   );
 }
@@ -86,44 +89,54 @@ const columns: Record<RecordKind, (() => string)[]> = {
 };
 
 // A status shown as an icon beside the name, its meaning in the tooltip and
-// the accessible name, so a row of a parish register stays one line.
+// the accessible name, so a row of a parish register stays one line. Twins
+// and triplets are tinted (`info`); being born out of wedlock isn't.
 function StatusIcon(props: { icon: typeof TwinsIcon; label: string; class?: string }) {
   const Icon = dynamic(() => props.icon);
   return (
-    <span class={['inline-flex shrink-0 text-base-content/70', props.class]} title={props.label}>
+    <span class={['inline-flex shrink-0 text-muted-foreground', props.class]} title={props.label}>
       <Icon class="size-4" role="img" aria-label={props.label} />
     </span>
   );
 }
 
+const info = 'text-sky-600 dark:text-sky-500';
+// A cell of names, places or words, which wraps (the dates and numbers
+// don't), so the table fits the page as far as it can.
+const wrap = 'min-w-28 whitespace-normal';
+
 function RecordTableRow(props: { kind: RecordKind; row: RecordRow; editHref?: string }) {
-  const entryNo = () => <td class="tabular-nums whitespace-nowrap">{props.row.entryNo}</td>;
+  const entryNo = () => <TableCell class="tabular-nums">{props.row.entryNo}</TableCell>;
   const date = (value: string | null) => (
-    <td class="tabular-nums whitespace-nowrap">{formatPartialDate(value)}</td>
+    <TableCell class="tabular-nums">{formatPartialDate(value)}</TableCell>
   );
   const lost = () => (
     <Show when={props.row.lost}>
-      <span class="badge shrink-0 badge-soft badge-sm whitespace-nowrap">{m.records_lost()}</span>
+      <Badge variant="secondary">{m.records_lost()}</Badge>
     </Show>
   );
   const stillborn = () => (
     <Show when={props.row.stillborn}>
-      <span class="text-base-content/60 italic">{m.records_stillborn()}</span>
+      <span class="text-muted-foreground italic">{m.records_stillborn()}</span>
     </Show>
   );
+  // One line, cut short: all of it on hover. (A cell's own max-width doesn't
+  // hold in a table's layout; a box inside it does.)
   const note = () => (
-    <td class="max-w-64 truncate text-base-content/70" title={props.row.note ?? undefined}>
-      {props.row.note}
-    </td>
+    <TableCell class="text-muted-foreground">
+      <div class="max-w-56 truncate" title={props.row.note ?? undefined}>
+        {props.row.note}
+      </div>
+    </TableCell>
   );
 
   return (
-    <tr class={props.row.lost ? 'text-base-content/50' : undefined}>
+    <TableRow class={cn(props.row.lost && 'text-muted-foreground')}>
       <Show when={props.kind === 'baptisms'}>
         {entryNo()}
         {date(props.row.birthDate)}
         {date(props.row.date)}
-        <td>
+        <TableCell class={wrap}>
           <div class="flex flex-wrap items-center gap-1">
             {lost()}
             {stillborn()}
@@ -132,11 +145,9 @@ function RecordTableRow(props: { kind: RecordKind; row: RecordRow; editHref?: st
               {(count) => (
                 <Show
                   when={count() >= 3}
-                  fallback={
-                    <StatusIcon icon={TwinsIcon} label={m.records_twins()} class="text-info" />
-                  }
+                  fallback={<StatusIcon icon={TwinsIcon} label={m.records_twins()} class={info} />}
                 >
-                  <StatusIcon icon={TripletsIcon} label={m.records_triplets()} class="text-info" />
+                  <StatusIcon icon={TripletsIcon} label={m.records_triplets()} class={info} />
                 </Show>
               )}
             </Show>
@@ -144,67 +155,67 @@ function RecordTableRow(props: { kind: RecordKind; row: RecordRow; editHref?: st
               <StatusIcon icon={UnwedIcon} label={m.records_illegitimate()} />
             </Show>
           </div>
-        </td>
-        <td>{localName(props.row.father)}</td>
-        <td>{localName(props.row.mother)}</td>
-        <td>
+        </TableCell>
+        <TableCell class={wrap}>{localName(props.row.father)}</TableCell>
+        <TableCell class={wrap}>{localName(props.row.mother)}</TableCell>
+        <TableCell class={wrap}>
           <Place place={props.row.village} asWritten={props.row.villageAsWritten} />
-        </td>
+        </TableCell>
         {note()}
       </Show>
       <Show when={props.kind === 'marriages'}>
         {entryNo()}
         {date(props.row.date)}
-        <td>
+        <TableCell class={wrap}>
           {lost()}
           <Spouse person={props.row.groom} />
-        </td>
-        <td>
+        </TableCell>
+        <TableCell class={wrap}>
           <Spouse person={props.row.bride} />
-        </td>
+        </TableCell>
         {note()}
       </Show>
       <Show when={props.kind === 'deaths'}>
         {entryNo()}
         {date(props.row.date)}
         {date(props.row.burialDate)}
-        <td>
+        <TableCell class={wrap}>
           <div class="flex flex-wrap items-center gap-1">
             {lost()}
             {stillborn()}
             <span class="font-medium">{localName(props.row.deceased)}</span>
           </div>
-        </td>
-        <td class="whitespace-nowrap">{props.row.deceased?.age}</td>
-        <td>
+        </TableCell>
+        <TableCell>{props.row.deceased?.age}</TableCell>
+        <TableCell class={wrap}>
           <Place place={props.row.village} asWritten={props.row.villageAsWritten} />
-        </td>
-        <td>{props.row.cause}</td>
+        </TableCell>
+        <TableCell class={wrap}>{props.row.cause}</TableCell>
         {note()}
       </Show>
       <Show when={props.kind === 'households'}>
-        <td>
+        <TableCell class={wrap}>
           {lost()}
           <Place place={props.row.village} asWritten={props.row.villageAsWritten} />
-        </td>
-        <td class="tabular-nums">{props.row.holding?.holdingNo}</td>
-        <td>
+        </TableCell>
+        <TableCell class="tabular-nums">{props.row.holding?.holdingNo}</TableCell>
+        <TableCell class="min-w-64 whitespace-normal">
           <Members members={props.row.members} />
-        </td>
+        </TableCell>
       </Show>
       <Show when={props.kind === 'taxpayers'}>
-        <td>{props.row.holding?.estateText}</td>
-        <td>
+        <TableCell class={wrap}>{props.row.holding?.estateText}</TableCell>
+        <TableCell class={wrap}>
           {lost()}
           <Place place={props.row.village} asWritten={props.row.villageAsWritten} />
-        </td>
-        <td class="tabular-nums">{props.row.holding?.holdingNo}</td>
-        <td>
+        </TableCell>
+        <TableCell class="tabular-nums">{props.row.holding?.holdingNo}</TableCell>
+        <TableCell class="min-w-64 whitespace-normal">
           <Members members={props.row.members} />
-        </td>
+        </TableCell>
       </Show>
       <EditLinkCell href={props.editHref} label={m.record_edit_open()} />
-    </tr>
+    </TableRow>
   );
 }
 
@@ -233,7 +244,7 @@ function Spouse(props: { person: RecordRow['groom'] }) {
       {(p) => (
         <div class="flex flex-col">
           <span class="font-medium">{localName(p())}</span>
-          <span class="text-xs text-base-content/60">
+          <span class="text-xs text-muted-foreground">
             <Show when={p().age}>{(age) => <>{m.records_age({ age: age() })}</>}</Show>
             <Show when={p().age && (p().residence || p().residenceAsWritten)}> · </Show>
             <Place place={p().residence} asWritten={p().residenceAsWritten} />
@@ -256,7 +267,7 @@ function Members(props: { members: RecordRow['members'] }) {
             <Show when={localTerm(p().relation) || p().relationAsWritten}>
               {(relation) => (
                 <span
-                  class="text-base-content/60"
+                  class="text-muted-foreground"
                   title={
                     p().relation && p().relationAsWritten !== p().relation?.ru
                       ? (p().relationAsWritten ?? undefined)
@@ -268,15 +279,15 @@ function Members(props: { members: RecordRow['members'] }) {
               )}
             </Show>
             <Show when={p().hasWife}>
-              <span class="text-base-content/60">{`, ${m.records_with_wife()}`}</span>
+              <span class="text-muted-foreground">{`, ${m.records_with_wife()}`}</span>
             </Show>
             <Show when={p().birthDate || p().deathDate}>
-              <span class="text-xs whitespace-nowrap text-base-content/60 tabular-nums">
+              <span class="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                 {` · ${formatPartialDate(p().birthDate)} – ${formatPartialDate(p().deathDate)}`}
               </span>
             </Show>
             <Show when={p().note}>
-              {(note) => <span class="block text-xs text-base-content/60">{note()}</span>}
+              {(note) => <span class="block text-xs text-muted-foreground">{note()}</span>}
             </Show>
           </li>
         )}

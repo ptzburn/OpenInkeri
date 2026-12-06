@@ -1,6 +1,5 @@
-import { For, Loading, Show, createMemo, createSignal, untrack } from 'solid-js';
+import { For, Loading, Show, createMemo, createSignal, createUniqueId, untrack } from 'solid-js';
 import RemoveIcon from '~icons/ri/delete-bin-line';
-import CloseIcon from '~icons/ri/close-line';
 import PinIcon from '~icons/ri/map-pin-line';
 
 import type { QueryData } from '~/lib/query-data';
@@ -8,6 +7,19 @@ import type { Fault } from '~/components/form-fields';
 import { coordinateStatusLabels } from '~/components/labels';
 import LocationPicker, { churchPoint } from '~/components/location-picker';
 import PlaceSearch from '~/components/place-search';
+import {
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from '~/components/responsive-dialog';
+import { Button, buttonVariants } from '~/components/ui/button';
+import { Field, FieldTitle } from '~/components/ui/field';
+import { Spinner } from '~/components/ui/spinner';
+import { ToggleGroup, ToggleGroupItem } from '~/components/ui/toggle-group';
+import { Tooltip, TooltipContent, TooltipTrigger } from '~/components/ui/tooltip';
 import { getPlaceMarkers } from '~/data/places';
 import { formatCoordinates, parseCoordinates } from '~/lib/coordinates';
 import type { GazetteerHit } from '~/lib/gazetteer';
@@ -17,9 +29,9 @@ import { m } from '~/paraglide/messages.js';
 /**
  * Where a locality stands, as a map or a search set it: the coordinates,
  * how sure they are (approximate: a map's centre or a hand's placing;
- * verified: checked against sources), and a button that removes the
- * marker; "not located yet" without them. `fault` is the server's refusal
- * of the coordinates, if any.
+ * verified: checked against sources; a pair of toggles), and a button that
+ * removes the marker; "not located yet" without them. `fault` is the
+ * server's refusal of the coordinates, if any.
  */
 export function LocationLine(props: {
   /** Its legend, when not "Location". */
@@ -30,50 +42,56 @@ export function LocationLine(props: {
   onRemove: () => void;
   fault: Fault;
 }) {
+  const titleId = createUniqueId();
   return (
-    <div class="fieldset">
-      <span class="fieldset-legend">{props.label ?? m.place_edit_location()}</span>
+    <Field aria-labelledby={titleId} class="gap-2">
+      <FieldTitle id={titleId}>{props.label ?? m.place_edit_location()}</FieldTitle>
       <Show
         when={parseCoordinates(props.coordinates)}
-        fallback={
-          <p class="py-1 text-sm text-base-content/60">{m.place_edit_coordinates_none()}</p>
-        }
+        fallback={<p class="text-sm text-muted-foreground">{m.place_edit_coordinates_none()}</p>}
       >
         <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
           <span class="grow text-sm tabular-nums">{props.coordinates}</span>
           {/* The status and the button wrap together, to the right. */}
-          <div class="ml-auto flex items-center gap-2">
-            <div class="join" role="group" aria-label={m.place_edit_coordinate_status()}>
+          <div class="ml-auto flex items-center gap-1">
+            <ToggleGroup
+              variant="outline"
+              size="sm"
+              spacing={0}
+              value={props.status === 'unknown' ? null : props.status}
+              // A click on the pressed one would unpress it: it stays.
+              onChange={(status: string | null) => {
+                if (status) props.onStatus(status as LocatedStatus);
+              }}
+              aria-label={m.place_edit_coordinate_status()}
+            >
               <For each={locatedStatuses}>
                 {(status) => (
-                  <button
-                    type="button"
-                    class={['btn join-item btn-xs', { 'btn-active': props.status === status }]}
-                    aria-pressed={props.status === status ? 'true' : 'false'}
-                    onClick={() => props.onStatus(status)}
-                  >
+                  <ToggleGroupItem value={status}>
                     {coordinateStatusLabels[status]()}
-                  </button>
+                  </ToggleGroupItem>
                 )}
               </For>
-            </div>
-            <div class="tooltip tooltip-left" data-tip={m.place_edit_remove_marker()}>
-              <button
+            </ToggleGroup>
+            <Tooltip>
+              {/* A plain button, not the form's submit. */}
+              <TooltipTrigger
                 type="button"
-                class="btn btn-square btn-ghost btn-xs"
+                class={buttonVariants({ variant: 'ghost', size: 'icon-sm' })}
                 aria-label={m.place_edit_remove_marker()}
                 onClick={() => props.onRemove()}
               >
-                <RemoveIcon class="size-4" aria-hidden="true" />
-              </button>
-            </div>
+                <RemoveIcon aria-hidden="true" />
+              </TooltipTrigger>
+              <TooltipContent>{m.place_edit_remove_marker()}</TooltipContent>
+            </Tooltip>
           </div>
         </div>
       </Show>
       <Show when={props.fault !== undefined}>
-        <p class="text-sm text-error">{props.fault || m.form_field_invalid()}</p>
+        <p class="text-sm text-destructive">{props.fault || m.form_field_invalid()}</p>
       </Show>
-    </div>
+    </Field>
   );
 }
 
@@ -119,15 +137,15 @@ export function createLocation(start?: {
 
 /**
  * Where a locality added in a lookup field stands (NewPlaceFields): its
- * location line, and a button that opens a dialog with the gazetteer's
- * search over a map, as on the locality page. A click on the map or a
- * settlement found sets the coordinates; a settlement found is also handed
- * to `onFound`, for the fields around to take its names and kind. Posted
- * hidden as "<prefix>.coordinates" and "<prefix>.coordinateStatus", with
- * the form the box is in: the dialog is inside it, and saves nothing itself.
- * Without JavaScript the box shows "not located yet" and nothing opens.
- * On a page that is a map (the parish's), that map sets the `location`
- * instead, and there is no dialog.
+ * location line, and a button that opens a dialog (a drawer on a phone)
+ * with the gazetteer's search over a map, as on the locality page. A click
+ * on the map or a settlement found sets the coordinates; a settlement found
+ * is also handed to `onFound`, for the fields around to take its names and
+ * kind. Posted hidden as "<prefix>.coordinates" and
+ * "<prefix>.coordinateStatus", with the form the box is in: the dialog
+ * saves nothing itself. Without JavaScript the box shows "not located yet"
+ * and nothing opens. On a page that is a map (the parish's), that map sets
+ * the `location` instead, and there is no dialog.
  */
 export default function PlaceLocator(props: {
   prefix: string;
@@ -145,19 +163,17 @@ export default function PlaceLocator(props: {
   // Whose the location is, for the box's life.
   const outside = untrack(() => props.location);
   const location = outside ?? createLocation();
-  // The map is drawn while the dialog is open: MapLibre measures its box as
-  // it starts, and a closed dialog's is empty.
+  // The dialog's content (the map with it) is there only while it is open:
+  // MapLibre measures its box as it starts.
   const [open, setOpen] = createSignal(false, { name: 'locator-open' });
-  let dialog: HTMLDialogElement | undefined;
   const located = () => location.status() !== 'unknown';
   const found = (hit: GazetteerHit) => {
     location.set(hit.latitude, hit.longitude);
     props.onFound?.(hit);
   };
-  const titleId = () => `${props.prefix}-locate-title`;
 
   return (
-    <div class="sm:col-span-2">
+    <div class="flex flex-col gap-2 sm:col-span-2">
       <input type="hidden" name={`${props.prefix}.coordinates`} value={location.coordinates()} />
       <input type="hidden" name={`${props.prefix}.coordinateStatus`} value={location.status()} />
       <LocationLine
@@ -170,48 +186,30 @@ export default function PlaceLocator(props: {
       />
       <Show
         when={!outside}
-        fallback={<p class="text-xs text-base-content/60">{m.lookup_locate_here()}</p>}
+        fallback={<p class="text-sm text-muted-foreground">{m.lookup_locate_here()}</p>}
       >
-        <button
-          type="button"
-          class="btn btn-sm"
-          onClick={() => {
-            dialog?.showModal();
-            setOpen(true);
-          }}
-        >
-          <PinIcon class="size-4" aria-hidden="true" />
+        <Button variant="outline" size="sm" class="self-start" onClick={() => setOpen(true)}>
+          <PinIcon aria-hidden="true" />
           {located() ? m.lookup_locate_change() : m.lookup_locate()}
-        </button>
-        {/* Full screen on a phone, a large box over the form from sm up. Its
-          controls are buttons, not a form: a form can't hold another. */}
-        <dialog
-          ref={(el) => (dialog = el)}
-          class="modal"
-          aria-labelledby={titleId()}
-          onClose={() => setOpen(false)}
-        >
-          <div class="modal-box flex h-[85dvh] max-h-none w-11/12 max-w-5xl flex-col gap-3 overflow-visible p-4 max-sm:h-dvh max-sm:w-full max-sm:max-w-none max-sm:rounded-none">
-            <div class="flex items-center justify-between gap-2">
-              <h3 id={titleId()} class="text-lg font-bold">
+        </Button>
+        {/* A large box over the form, or a drawer on a phone. In a portal,
+            out of the form: its controls are buttons, which post nothing. */}
+        <ResponsiveDialog open={open()} onOpenChange={setOpen}>
+          <ResponsiveDialogContent class="flex h-[85dvh] max-h-none w-11/12 max-w-5xl flex-col gap-4 sm:max-w-5xl">
+            <ResponsiveDialogHeader>
+              <ResponsiveDialogTitle>
                 {m.lookup_locate_title({ name: props.name })}
-              </h3>
-              <button
-                type="button"
-                class="btn btn-square btn-ghost btn-sm"
-                aria-label={m.form_cancel()}
-                onClick={() => dialog?.close()}
-              >
-                <CloseIcon class="size-5" aria-hidden="true" />
-              </button>
-            </div>
-            <Show when={open()}>
+              </ResponsiveDialogTitle>
+            </ResponsiveDialogHeader>
+            <ResponsiveDialogBody class="min-h-0 flex-1">
               <PlaceSearch onPick={found} />
-              {/* The map waits for the localities around it. */}
+              {/* The map waits for the localities around it. On a phone it
+                  has a height of its own (the drawer is as tall as what it
+                  holds), and a drag on it moves the map, not the drawer. */}
               <Loading
                 fallback={
-                  <div class="grid min-h-0 flex-1 place-items-center rounded-box bg-base-200">
-                    <span class="loading loading-md loading-spinner" aria-hidden="true" />
+                  <div class="grid h-[40dvh] place-items-center rounded-lg bg-muted md:h-auto md:min-h-0 md:flex-1">
+                    <Spinner class="size-6" aria-hidden="true" />
                   </div>
                 }
               >
@@ -221,26 +219,22 @@ export default function PlaceLocator(props: {
                   onPick={location.set}
                 />
               </Loading>
-              <p class="text-xs text-base-content/60">
+              <p class="text-xs text-muted-foreground">
                 {m.place_edit_map_hint()} {m.place_edit_map_legend()}
               </p>
-            </Show>
-            <div class="flex flex-wrap items-end gap-x-4 gap-y-2">
-              <div class="min-w-64 grow">
-                <LocationLine
-                  coordinates={location.coordinates()}
-                  status={location.status()}
-                  onStatus={location.setStatus}
-                  onRemove={location.clear}
-                  fault={undefined}
-                />
-              </div>
-              <button type="button" class="btn btn-primary" onClick={() => dialog?.close()}>
-                {m.lookup_locate_done()}
-              </button>
-            </div>
-          </div>
-        </dialog>
+              <LocationLine
+                coordinates={location.coordinates()}
+                status={location.status()}
+                onStatus={location.setStatus}
+                onRemove={location.clear}
+                fault={undefined}
+              />
+            </ResponsiveDialogBody>
+            <ResponsiveDialogFooter>
+              <Button onClick={() => setOpen(false)}>{m.lookup_locate_done()}</Button>
+            </ResponsiveDialogFooter>
+          </ResponsiveDialogContent>
+        </ResponsiveDialog>
       </Show>
     </div>
   );
@@ -258,7 +252,7 @@ function LocatorMap(props: {
   });
   return (
     <LocationPicker
-      class="min-h-0 flex-1 rounded-box"
+      class="h-[40dvh] rounded-lg md:h-auto md:min-h-0 md:flex-1"
       value={props.coordinates}
       onPick={(lat, lng) => props.onPick(lat, lng)}
       markers={markers()}

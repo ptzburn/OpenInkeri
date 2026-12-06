@@ -1,7 +1,7 @@
 import type { JSX } from '@solidjs/web';
 import { Show, createSignal } from 'solid-js';
 
-import { type Fault, FieldError, Select, TextInput } from '~/components/form-fields';
+import { CheckboxField, type Fault, FieldError, Select, TextInput } from '~/components/form-fields';
 import { placeKindLabels } from '~/components/labels';
 import { type Lookup, lookupRows } from '~/components/lookup-field';
 import PlaceLocator, { type Location } from '~/components/place-locator';
@@ -109,13 +109,7 @@ function NameInputs(
 // following the lookup's own as if the form's.
 function Fields(props: { plain?: boolean; children: JSX.Element }) {
   return (
-    <div
-      class={
-        props.plain
-          ? 'contents'
-          : 'mt-2 grid gap-x-4 rounded-box border border-base-300 p-3 sm:grid-cols-2'
-      }
-    >
+    <div class={props.plain ? 'contents' : 'grid gap-4 rounded-lg border p-3 sm:grid-cols-2'}>
       {props.children}
     </div>
   );
@@ -271,17 +265,12 @@ export function NewParishFields(props: NewRowProps & { church?: boolean; plain?:
         labels={{ ru: m.parish_new_name_ru(), fi: m.parish_new_name_fi() }}
       />
       <Show when={props.church ?? true}>
-        <div class="fieldset sm:col-span-2">
-          <label class="label gap-2 whitespace-normal">
-            <input
-              type="checkbox"
-              name={`${props.prefix}.church`}
-              checked
-              class="checkbox checkbox-sm"
-            />
-            {m.parish_new_church()}
-          </label>
-        </div>
+        <CheckboxField
+          name={`${props.prefix}.church`}
+          label={m.parish_new_church()}
+          defaultChecked
+          class="sm:col-span-2"
+        />
       </Show>
     </Fields>
   );

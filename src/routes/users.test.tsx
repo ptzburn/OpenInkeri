@@ -31,7 +31,9 @@ vi.mock('~/data/users', () => ({ getUsers, getUser: vi.fn() }));
 vi.mock('~/data/session', () => ({ getCurrentUser: vi.fn(async () => null) }));
 
 const rowNames = (container: HTMLElement) =>
-  [...container.querySelectorAll('nav .list-row .font-medium')].map((el) => el.textContent);
+  [...container.querySelectorAll('nav [data-slot=item] [data-slot=item-title]')].map(
+    (el) => el.textContent,
+  );
 
 // globals: false, so testing-library can't unmount between tests itself.
 afterEach(() => {
@@ -46,7 +48,7 @@ describe('/users', () => {
     // app, while here the route module loads behind the spinner first.
     const { container } = renderAt('/users');
     await waitFor(() => expect(rowNames(container)).toEqual(['Milan', 'Maija']));
-    const milanRow = container.querySelector('nav .list-row');
+    const milanRow = container.querySelector('nav [data-slot=item]');
     const input = screen.getByRole('searchbox', { name: 'Search users' });
 
     const { artifact } = await captureArtifact(
@@ -65,7 +67,7 @@ describe('/users', () => {
     expect(window.location.search).toBe('?q=mil');
     expect(input).toHaveValue('mil');
     // Keyed by id: Milan's row survived the new search's new objects.
-    expect(container.querySelector('nav .list-row')).toBe(milanRow);
+    expect(container.querySelector('nav [data-slot=item]')).toBe(milanRow);
   });
 
   test('typing on while a search loads keeps every character', async () => {

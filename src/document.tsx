@@ -2,6 +2,7 @@ import type { ParentProps } from 'solid-js';
 import { HydrationScript } from '@solidjs/web';
 import { env } from 'virtual:solid-env/client';
 
+import { requestTheme } from './data/theme';
 import { getLocale } from './paraglide/runtime.js';
 
 // The document shell (the index.html replacement), wired up via the
@@ -11,7 +12,9 @@ import { getLocale } from './paraglide/runtime.js';
 // the option and this file to fall back to the plugin's built-in shell.
 export default function Document(props: ParentProps) {
   return (
-    <html lang={getLocale()}>
+    // The saved theme from the first byte: shadcn's dark variant follows the
+    // class (src/app.css), and the header's toggle flips it in the browser.
+    <html lang={getLocale()} class={requestTheme() === 'dark' ? 'dark' : undefined}>
       <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />

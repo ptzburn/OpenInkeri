@@ -5,6 +5,7 @@ import { FIELD_MAX } from '~/lib/field-limits';
 import {
   DeleteSection,
   FormActions,
+  FormCard,
   Select,
   TextArea,
   TextInput,
@@ -51,66 +52,65 @@ export default function PersonEditForm(props: { id: number; cancelHref: string }
             <input type="hidden" name="id" value={p.id} />
             <input type="hidden" name="version" value={p.version} />
 
-            <div class="grid gap-x-4 sm:grid-cols-2">
-              <TextInput
-                name="nameRu"
-                label={m.form_name_ru()}
-                value={p.nameRu}
-                maxlength={FIELD_MAX.line}
-                invalid={invalid('nameRu')}
-              />
-              <TextInput
-                name="nameFi"
-                label={m.form_name_fi()}
-                value={p.nameFi}
-                maxlength={FIELD_MAX.line}
-                invalid={invalid('nameFi')}
-              />
-              <Select
-                name="sex"
-                label={m.record_edit_sex()}
-                value={p.sex}
-                none={m.form_none()}
-                options={sexes.map((s) => ({ value: s, label: sexLabels[s]() }))}
-                invalid={invalid('sex')}
-              />
-              <span />
-              <TextInput
-                name="birthDate"
-                label={m.records_col_born()}
-                value={formatPartialDate(p.birthDate)}
-                pattern={PARTIAL_DATE_PATTERN}
-                inputmode="numeric"
-                maxlength={FIELD_MAX.line}
-                hint={m.record_edit_date_hint()}
-                invalid={invalid('birthDate')}
-              />
-              <TextInput
-                name="deathDate"
-                label={m.records_col_died()}
-                value={formatPartialDate(p.deathDate)}
-                pattern={PARTIAL_DATE_PATTERN}
-                inputmode="numeric"
-                maxlength={FIELD_MAX.line}
-                hint={m.record_edit_date_hint()}
-                invalid={invalid('deathDate')}
-              />
-              <TextArea
-                name="note"
-                label={m.form_note()}
-                value={p.note}
-                rows={4}
-                maxlength={FIELD_MAX.text}
-                invalid={invalid('note')}
-                class="sm:col-span-2"
-              />
-            </div>
-
-            <FormActions
-              error={error()}
-              cancelHref={props.cancelHref}
-              class="border-t border-base-300 pt-4"
-            />
+            <FormCard
+              actions={<FormActions error={error()} cancelHref={props.cancelHref} class="w-full" />}
+            >
+              <div class="grid gap-x-4 gap-y-6 sm:grid-cols-2">
+                <TextInput
+                  name="nameRu"
+                  label={m.form_name_ru()}
+                  value={p.nameRu}
+                  maxlength={FIELD_MAX.line}
+                  invalid={invalid('nameRu')}
+                />
+                <TextInput
+                  name="nameFi"
+                  label={m.form_name_fi()}
+                  value={p.nameFi}
+                  maxlength={FIELD_MAX.line}
+                  invalid={invalid('nameFi')}
+                />
+                <Select
+                  name="sex"
+                  label={m.record_edit_sex()}
+                  value={p.sex}
+                  none={m.form_none()}
+                  options={sexes.map((s) => ({ value: s, label: sexLabels[s]() }))}
+                  invalid={invalid('sex')}
+                />
+                {/* Sex alone on its row (from sm up, where there are two columns). */}
+                <span class="hidden sm:block" />
+                <TextInput
+                  name="birthDate"
+                  label={m.records_col_born()}
+                  value={formatPartialDate(p.birthDate)}
+                  pattern={PARTIAL_DATE_PATTERN}
+                  inputmode="numeric"
+                  maxlength={FIELD_MAX.line}
+                  hint={m.record_edit_date_hint()}
+                  invalid={invalid('birthDate')}
+                />
+                <TextInput
+                  name="deathDate"
+                  label={m.records_col_died()}
+                  value={formatPartialDate(p.deathDate)}
+                  pattern={PARTIAL_DATE_PATTERN}
+                  inputmode="numeric"
+                  maxlength={FIELD_MAX.line}
+                  hint={m.record_edit_date_hint()}
+                  invalid={invalid('deathDate')}
+                />
+                <TextArea
+                  name="note"
+                  label={m.form_note()}
+                  value={p.note}
+                  rows={4}
+                  maxlength={FIELD_MAX.text}
+                  invalid={invalid('note')}
+                  class="sm:col-span-2"
+                />
+              </div>
+            </FormCard>
           </form>
           <DeleteSection
             action={deletePerson}

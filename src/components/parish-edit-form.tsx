@@ -1,10 +1,12 @@
 import { Show, createMemo, createSignal, untrack } from 'solid-js';
 import ArrowIcon from '~icons/ri/arrow-right-s-line';
+import InfoIcon from '~icons/ri/information-line';
 
 import type { QueryData } from '~/lib/query-data';
 import { FIELD_MAX } from '~/lib/field-limits';
 import { localName, namesOf, parishInUse } from '~/lib/format';
 import {
+  CheckboxField,
   DeleteSection,
   NamePair,
   TextArea,
@@ -16,6 +18,8 @@ import { useMapView } from '~/components/places-map';
 import { type Lookup, LookupField, addsRow, namedRow } from '~/components/lookup-field';
 import MapForm from '~/components/map-form';
 import { placeLookup } from '~/components/new-row-fields';
+import { Alert, AlertDescription } from '~/components/ui/alert';
+import { Item, ItemActions, ItemContent, ItemTitle } from '~/components/ui/item';
 import { createLocation } from '~/components/place-locator';
 import LeaveGuard from '~/components/leave-guard';
 import { type ParishEditData, deleteParish, getParishEdit, saveParish } from '~/data/parishes';
@@ -234,7 +238,7 @@ export default function ParishEditForm(props: {
               id="parish-form"
               method="post"
               action={saveParish}
-              class="group grid content-start gap-x-4 sm:grid-cols-2"
+              class="group grid content-start gap-4 sm:grid-cols-2"
             >
               <LeaveGuard />
               <input type="hidden" name="id" value={p.id || ''} />
@@ -247,7 +251,7 @@ export default function ParishEditForm(props: {
                   field === 'nameRu' ? setNameRu(value) : setNameFi(value)
                 }
               />
-              <div class="sm:col-span-2">
+              <div class="flex flex-col gap-2 sm:col-span-2">
                 <LookupField
                   textName="churchText"
                   linksOnly
@@ -266,7 +270,7 @@ export default function ParishEditForm(props: {
                 />
                 <Show when={unplaced()}>
                   {(name) => (
-                    <p class="mt-1 text-xs text-base-content/60">
+                    <p class="text-sm text-muted-foreground">
                       {m.parish_church_unplaced({ name: name() })}
                     </p>
                   )}
@@ -274,8 +278,9 @@ export default function ParishEditForm(props: {
                 {/* Keyed: another locality picked starts with the box ticked. */}
                 <Show when={elsewhere()} keyed>
                   {(found) => (
-                    <div role="note" class="mt-2 alert alert-soft alert-warning text-sm">
-                      <div class="flex flex-col gap-1">
+                    <Alert role="note">
+                      <InfoIcon aria-hidden="true" />
+                      <AlertDescription class="flex flex-col gap-3">
                         <span>
                           {found.parish
                             ? m.parish_church_elsewhere({
@@ -284,17 +289,13 @@ export default function ParishEditForm(props: {
                               })
                             : m.parish_church_no_parish({ place: localName(found.name) })}
                         </span>
-                        <label class="label gap-2 whitespace-normal text-base-content">
-                          <input
-                            type="checkbox"
-                            name="churchMove"
-                            checked
-                            class="checkbox checkbox-sm"
-                          />
-                          {m.parish_church_move({ place: localName(found.name) })}
-                        </label>
-                      </div>
-                    </div>
+                        <CheckboxField
+                          name="churchMove"
+                          label={m.parish_church_move({ place: localName(found.name) })}
+                          defaultChecked
+                        />
+                      </AlertDescription>
+                    </Alert>
                   )}
                 </Show>
               </div>
@@ -311,26 +312,39 @@ export default function ParishEditForm(props: {
             {/* What belongs to the parish: its localities, listed on the
                 localities page narrowed to it, and its sources. */}
             <Show when={p.id && (p.villages || p.sources)}>
-              <div class="fieldset">
-                <span class="fieldset-legend">{m.parish_edit_belongs()}</span>
-                <ul class="menu w-full rounded-box bg-base-200/60 menu-sm">
+              <section aria-labelledby="parish-belongs" class="flex flex-col gap-2">
+                <h2 id="parish-belongs" class="text-sm font-medium">
+                  {m.parish_edit_belongs()}
+                </h2>
+                <ul class="flex flex-col gap-1">
                   <Show when={p.villages}>
                     <li>
-                      <a href={paths.places.villages({ parish: String(p.id) })}>
-                        <span class="grow">{m.parish_delete_villages({ count: p.villages })}</span>
-                        <ArrowIcon class="size-4" aria-hidden="true" />
-                      </a>
+                      <Item
+                        as="a"
+                        href={paths.places.villages({ parish: String(p.id) })}
+                        variant="muted"
+                        size="sm"
+                      >
+                        <ItemContent>
+                          <ItemTitle>{m.parish_delete_villages({ count: p.villages })}</ItemTitle>
+                        </ItemContent>
+                        <ItemActions>
+                          <ArrowIcon class="size-4" aria-hidden="true" />
+                        </ItemActions>
+                      </Item>
                     </li>
                   </Show>
                   <Show when={p.sources}>
                     <li>
-                      <span class="pointer-events-none">
-                        {m.parish_delete_sources({ count: p.sources })}
-                      </span>
+                      <Item variant="muted" size="sm">
+                        <ItemContent>
+                          <ItemTitle>{m.parish_delete_sources({ count: p.sources })}</ItemTitle>
+                        </ItemContent>
+                      </Item>
                     </li>
                   </Show>
                 </ul>
-              </div>
+              </section>
             </Show>
             <Show when={p.id}>
               <DeleteSection

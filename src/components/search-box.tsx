@@ -3,6 +3,7 @@ import { createEffect, untrack } from 'solid-js';
 import SearchIcon from '~icons/ri/search-line';
 
 import { createDebounced } from '~/components/debounce';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '~/components/ui/input-group';
 
 /**
  * A list's search box, searching as you type: `onSearch` gets the text once
@@ -54,18 +55,20 @@ export default function SearchBox(props: {
         props.onSearch(new FormData(event.currentTarget).get('q') as string);
       }}
     >
-      <label class={['input w-full', props.inputClass]}>
-        <SearchIcon class="size-4 opacity-50" aria-hidden="true" />
-        <input
+      <InputGroup class={props.inputClass}>
+        <InputGroupInput
           type="search"
           name="q"
-          ref={(el) => (input = el)}
+          ref={(el: HTMLInputElement) => (input = el)}
           value={initial}
           placeholder={props.placeholder}
           aria-label={props.label}
           onInput={(event) => typing.call(event.currentTarget.value)}
         />
-      </label>
+        <InputGroupAddon>
+          <SearchIcon aria-hidden="true" />
+        </InputGroupAddon>
+      </InputGroup>
       {props.children}
     </form>
   );

@@ -5,9 +5,11 @@ import { For, Show, createMemo } from 'solid-js';
 import type { QueryData } from '~/lib/query-data';
 import { recordKindLabels } from '~/components/labels';
 import ListPage, { CountBadge, ListBody, useCanEdit, useListBusy } from '~/components/list-page';
+import { NavTab, NavTabs } from '~/components/nav-tabs';
 import RecordTable from '~/components/record-table';
 import Pagination from '~/components/pagination';
 import SearchBox from '~/components/search-box';
+import { Badge } from '~/components/ui/badge';
 import { type RecordKind, isRecordKind, recordKinds } from '~/lib/record-kinds';
 import { getRecords } from '~/data/records';
 import { idParam, stringParams } from '~/lib/route-params';
@@ -83,20 +85,19 @@ export default function Records() {
         <CountBadge count={list()?.total} />
       }
     >
-      {/* Every tab links to /records, so the current one is marked by kind. */}
-      <nav aria-label={m.records_kinds_label()} class="tabs tabs-border overflow-x-auto">
+      {/* Every tab links to /records, so the current one is marked by kind.
+          On a phone the row scrolls, from its start (centred, its start
+          would be out of reach). */}
+      <NavTabs label={m.records_kinds_label()}>
         <For each={recordKinds}>
           {(k) => (
-            <a
-              href={link(k)}
-              class={['tab gap-2 whitespace-nowrap', { 'tab-active': k === kind() }]}
-            >
+            <NavTab href={link(k)} current={k === kind()}>
               {recordKindLabels[k]()}
-              <span class="badge badge-sm">{list()?.counts[k] ?? ''}</span>
-            </a>
+              <Badge variant="secondary">{list()?.counts[k] ?? ''}</Badge>
+            </NavTab>
           )}
         </For>
-      </nav>
+      </NavTabs>
       {/* The search form carries the kind along. */}
       <SearchBox
         value={search.q}
@@ -117,10 +118,11 @@ export default function Records() {
       <Show when={list()?.source}>
         {(source) => (
           <div class="flex flex-wrap items-center gap-2">
-            <span class="badge gap-1 badge-soft">
-              {m.records_source({ title: source().title })}
-            </span>
-            <a href={paths.records({ kind: search.kind, q: search.q })} class="link text-sm">
+            <Badge variant="secondary">{m.records_source({ title: source().title })}</Badge>
+            <a
+              href={paths.records({ kind: search.kind, q: search.q })}
+              class="text-sm underline underline-offset-4 hover:text-muted-foreground"
+            >
               {m.records_source_clear()}
             </a>
           </div>

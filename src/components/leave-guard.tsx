@@ -1,6 +1,15 @@
 import { type BeforeLeaveEventArgs, useBeforeLeave } from '@solidjs/router';
-import { createUniqueId, onSettled } from 'solid-js';
+import { createSignal, onSettled } from 'solid-js';
 
+import {
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from '~/components/responsive-dialog';
+import { Button } from '~/components/ui/button';
 import { m } from '~/paraglide/messages.js';
 
 // What a form would post, to compare: its text values in order (an edit form
@@ -13,8 +22,9 @@ const snapshot = (form: HTMLFormElement) =>
  * inside the form, it compares what the form would post with what it posted
  * as it settled (loaded), so a change typed and undone is no change, and
  * what the map or a lookup set counts like anything typed. Leaving within
- * the app (a link, Cancel, the browser's Back) asks in a modal dialog, as
- * the Delete section does: Stay (also Escape), or Leave without saving.
+ * the app (a link, Cancel, the browser's Back) asks in a dialog (a drawer
+ * on a phone), as the Delete section does: Stay (also Escape), or Leave
+ * without saving.
  * Closing or reloading the tab gets the browser's own warning, the only one
  * a page may give there.
  *
@@ -24,13 +34,16 @@ const snapshot = (form: HTMLFormElement) =>
  */
 export default function LeaveGuard() {
   let anchor: HTMLSpanElement | undefined;
-  let dialog: HTMLDialogElement | undefined;
   let form: HTMLFormElement | null = null;
   let loaded: string | null = null;
   let posting = false;
   // The navigation stopped, to go on with if the admin chooses to leave.
   let stopped: BeforeLeaveEventArgs | null = null;
-  const id = createUniqueId();
+  const [open, setOpen] = createSignal(false, { name: 'leave-guard-open' });
+  const stay = () => {
+    stopped = null;
+    setOpen(false);
+  };
   const dirty = () => !posting && !!form && loaded !== null && snapshot(form) !== loaded;
 
   onSettled(() => {
@@ -60,47 +73,36 @@ export default function LeaveGuard() {
     if (event.defaultPrevented || !dirty()) return;
     event.preventDefault();
     stopped = event;
-    dialog?.showModal();
+    setOpen(true);
   });
 
   return (
-    // No box of its own (the form may be a grid), and not hidden: a hidden
-    // parent would hide the dialog too.
+    // No box of its own (the form may be a grid). The dialog is in a portal;
+    // its buttons are plain buttons, so the form posts nothing.
     <span ref={(el) => (anchor = el)} class="contents">
-      {/* Shown in the top layer when open; its buttons are plain buttons,
-          so the form around posts nothing. */}
-      <dialog
-        ref={(el) => (dialog = el)}
-        class="modal"
-        aria-labelledby={`${id}-title`}
-        aria-describedby={`${id}-text`}
-        onClose={() => (stopped = null)}
-      >
-        <div class="modal-box">
-          <h3 id={`${id}-title`} class="text-lg font-bold">
-            {m.form_leave_title()}
-          </h3>
-          <p id={`${id}-text`} class="py-4">
-            {m.form_leave_text()}
-          </p>
-          <div class="modal-action">
-            <button type="button" class="btn" onClick={() => dialog?.close()}>
+      <ResponsiveDialog open={open()} onOpenChange={(next) => !next && stay()}>
+        <ResponsiveDialogContent>
+          <ResponsiveDialogHeader>
+            <ResponsiveDialogTitle>{m.form_leave_title()}</ResponsiveDialogTitle>
+            <ResponsiveDialogDescription>{m.form_leave_text()}</ResponsiveDialogDescription>
+          </ResponsiveDialogHeader>
+          <ResponsiveDialogFooter>
+            <Button variant="outline" onClick={stay}>
               {m.form_leave_stay()}
-            </button>
-            <button
-              type="button"
-              class="btn btn-error"
+            </Button>
+            <Button
+              variant="destructive"
               onClick={() => {
                 const leaving = stopped;
-                dialog?.close();
+                stay();
                 leaving?.retry(true);
               }}
             >
               {m.form_leave_go()}
-            </button>
-          </div>
-        </div>
-      </dialog>
+            </Button>
+          </ResponsiveDialogFooter>
+        </ResponsiveDialogContent>
+      </ResponsiveDialog>
     </span>
   );
 }

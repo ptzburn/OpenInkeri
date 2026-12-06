@@ -237,9 +237,10 @@ vi.mock('~/data/places', async () => {
 
 const renderAt = (url: string) => renderPage(url, { toasts: true });
 
+const rows = (container: HTMLElement) => [...container.querySelectorAll('[data-row]')];
+// Each row's name: the first bold text on the button that picks it.
 const names = (container: HTMLElement) =>
-  [...container.querySelectorAll('.list-row .font-medium')].map((el) => el.textContent);
-const rows = (container: HTMLElement) => [...container.querySelectorAll('.list-row')];
+  rows(container).map((row) => row.querySelector('[aria-pressed] .font-medium')?.textContent);
 const field = (name: string) =>
   document.querySelector(`[name="${name}"]`) as HTMLInputElement | HTMLSelectElement;
 
@@ -330,24 +331,56 @@ describe('/places/villages', () => {
     const { container } = renderAt('/places/villages');
     await waitFor(() => expect(names(container)).toHaveLength(3));
     expect(screen.queryByRole('link', { name: 'Add locality' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Edit locality' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Actions' })).toBeNull();
     expect(screen.queryByText('Not linked to a locality')).toBeNull();
     cleanup();
 
     me.current = { isAdmin: true };
     renderAt(`/places/villages?q=${encodeURIComponent('горк')}`);
-    expect(await screen.findByRole('link', { name: 'Edit locality' })).toHaveAttribute(
-      'href',
-      `/places/villages/1/edit?q=${encodeURIComponent('горк')}`,
-    );
-    expect(screen.getByRole('link', { name: 'Add locality' })).toHaveAttribute(
+    expect(await screen.findByRole('link', { name: 'Add locality' })).toHaveAttribute(
       'href',
       `/places/villages/new?q=${encodeURIComponent('горк')}`,
     );
     expect(screen.getByText('Not linked to a locality')).toBeInTheDocument();
     expect(screen.getByText('Серебетта')).toBeInTheDocument();
+    expect(await editItem('Edit locality')).toHaveAttribute(
+      'href',
+      `/places/villages/1/edit?q=${encodeURIComponent('горк')}`,
+    );
   });
 });
+
+// Opens a row's menu (a dropdown, in a portal) and hands it over. A mouse
+// opens it on pointerdown, which jsdom (with no PointerEvent) sends as a
+// mouse event.
+async function openRowMenu(row: HTMLElement) {
+  const trigger = within(row).getByRole('button', { name: 'Actions' });
+  fireEvent(trigger, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+  // This row's: another's may still be closing.
+  return waitFor(() => {
+    const menu = document.querySelector(`[role=menu][aria-labelledby="${trigger.id}"]`);
+    expect(menu).not.toBeNull();
+    return menu as HTMLElement;
+  });
+}
+// The Edit item (a link) of the first row's menu, once the list has rows.
+async function editItem(name: string) {
+  const [trigger] = await screen.findAllByRole('button', { name: 'Actions' });
+  const menu = await openRowMenu(trigger.closest('[data-row]') as HTMLElement);
+  return within(menu).getByRole('menuitem', { name });
+}
+// Follows a menu's link as a mouse does: the item is picked as the button
+// lets go (the menu closes), then the click follows it.
+const follow = (item: HTMLElement) => {
+  fireEvent(item, new MouseEvent('pointerup', { bubbles: true, cancelable: true, button: 0 }));
+  fireEvent.click(item);
+};
+// Picks a menu's item, as the mouse's button let go over it does.
+const pickMenuItem = (menu: HTMLElement, name: string) =>
+  fireEvent(
+    within(menu).getByRole('menuitem', { name }),
+    new MouseEvent('pointerup', { bubbles: true, cancelable: true, button: 0 }),
+  );
 
 describe("a list row's menu", () => {
   test('admins edit or delete a locality from its row; the delete returns to the list as it was', async () => {
@@ -355,13 +388,13 @@ describe("a list row's menu", () => {
     const { container } = renderAt(`/places/villages?q=${encodeURIComponent('горк')}`);
     await waitFor(() => expect(names(container)).toEqual(['Gorkka']));
     const row = rows(container)[0] as HTMLElement;
-    expect(within(row).getByRole('button', { name: 'Actions' })).toBeInTheDocument();
-    expect(within(row).getByRole('link', { name: 'Edit locality' })).toHaveAttribute(
+    const menu = await openRowMenu(row);
+    expect(within(menu).getByRole('menuitem', { name: 'Edit locality' })).toHaveAttribute(
       'href',
       `/places/villages/1/edit?q=${encodeURIComponent('горк')}`,
     );
 
-    fireEvent.click(within(row).getByRole('button', { name: 'Delete locality' }));
+    pickMenuItem(menu, 'Delete locality');
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete locality' }));
     await waitFor(() => expect(places.deleted).toHaveLength(1));
@@ -383,17 +416,20 @@ describe("a list row's menu", () => {
     await waitFor(() => expect(names(container)).toEqual(['Hevaa', 'Курляндия']));
     const [gubanitsy, kurlandia] = rows(container) as HTMLElement[];
 
-    fireEvent.click(within(gubanitsy).getByRole('button', { name: 'Delete parish' }));
+    pickMenuItem(await openRowMenu(gubanitsy), 'Delete parish');
     const dialog = await screen.findByRole('dialog');
     await waitFor(() =>
       expect(within(dialog).getByRole('alert')).toHaveTextContent('1 locality and 1 source'),
     );
     expect(within(dialog).queryByRole('button', { name: 'Delete parish' })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-    // The same dialog, for another row: this one can go.
-    fireEvent.click(within(kurlandia).getByRole('button', { name: 'Delete parish' }));
-    await waitFor(() => expect(within(dialog).queryByRole('alert')).toBeNull());
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete parish' }));
+    // The list's one dialog, for another row: this one can go.
+    pickMenuItem(await openRowMenu(kurlandia), 'Delete parish');
+    const again = await screen.findByRole('dialog');
+    expect(within(again).queryByRole('alert')).toBeNull();
+    fireEvent.click(within(again).getByRole('button', { name: 'Delete parish' }));
     await waitFor(() => expect(parishes.deleted).toHaveLength(1));
     expect(parishes.deleted[0].get('id')).toBe('6');
     expect(parishes.deleted[0].get('version')).toBe('4');
@@ -410,7 +446,7 @@ describe('editing a village', () => {
   async function openGorki() {
     me.current = { isAdmin: true };
     renderAt(`/places/villages?q=${encodeURIComponent('горк')}`);
-    fireEvent.click(await screen.findByRole('link', { name: 'Edit locality' }));
+    follow(await editItem('Edit locality'));
     await screen.findByRole('combobox', { name: 'Find the locality' });
     await waitFor(() => expect(field('nameRu')).toHaveValue('Горки'));
     return document.querySelector('main form') as HTMLFormElement;
@@ -434,7 +470,7 @@ describe('editing a village', () => {
     const spelling = screen.getByRole('textbox', { name: 'New spelling' });
     const add = screen.getByRole('button', { name: 'Add' });
     const chips = () =>
-      [...form.querySelectorAll('ul .badge')].map((chip) => chip.textContent?.trim());
+      [...form.querySelectorAll('ul [data-slot=badge]')].map((chip) => chip.textContent?.trim());
     expect(chips()).toEqual(['Бедная Горка', 'Горки']);
 
     const { artifact } = await captureArtifact(
@@ -474,7 +510,9 @@ describe('editing a village', () => {
 
   test('unticking the church box posts no church, so the save unsets it', async () => {
     const form = await openGorki();
-    fireEvent.click(screen.getByRole('checkbox', { name: 'The parish church stands here' }));
+    const church = screen.getByRole('checkbox', { name: 'The parish church stands here' });
+    fireEvent.click(church);
+    await waitFor(() => expect(church).not.toBeChecked());
     fireEvent.submit(form);
     await waitFor(() => expect(places.saved).toHaveLength(1));
     expect(places.saved[0].get('church')).toBeNull();
@@ -508,7 +546,8 @@ describe('editing a village', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Check the marked fields.');
     expect(window.location.pathname).toBe('/places/villages/1/edit');
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    // No toast.
+    expect(screen.queryByRole('status')).toBeNull();
     expect(field('nameFi')).toHaveAttribute('aria-invalid', 'true');
     expect(field('nameRu')).not.toHaveAttribute('aria-invalid');
     // The coordinates have no field to mark: their reason shows under the map.
@@ -530,7 +569,7 @@ describe('editing a village', () => {
     await openGorki();
     fireEvent.click(screen.getByRole('button', { name: 'Delete locality' }));
     fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete locality' }),
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete locality' }),
     );
 
     await waitFor(() => expect(window.location.pathname).toBe('/places/villages'));
@@ -576,12 +615,13 @@ describe('editing a village', () => {
     renderAt('/places/villages/new');
     await waitFor(() => expect(field('nameRu')).toBeInTheDocument());
     const mark = (name: string) =>
-      field(name).closest('label')!.querySelector('.fieldset-legend [aria-hidden="true"]');
+      field(name)
+        .closest('[data-slot=field]')!
+        .querySelector('[data-slot=field-label] [aria-hidden="true"]');
     expect(mark('nameRu')).toHaveTextContent('*');
     expect(mark('nameFi')).toBeNull();
-    // Its name stays the label's words, without the asterisk (jsdom has no
-    // CSS, so the hidden error hint follows them here).
-    expect(field('nameRu')).toHaveAccessibleName(/^Name in Russian Russian names/);
+    // Its name stays the label's words, without the asterisk.
+    expect(field('nameRu')).toHaveAccessibleName('Name in Russian');
   });
 
   test('a settlement picked in the search fills the names, type, coordinates and parish', async () => {
@@ -681,10 +721,15 @@ describe('/places/parishes', () => {
     const tabs = await screen.findByRole('navigation', { name: 'Place type' });
     // Each tab says how many there are in all.
     await waitFor(() =>
-      expect(screen.getByRole('link', { name: 'Parishes 2' })).toHaveClass('tab-active'),
+      expect(screen.getByRole('link', { name: 'Parishes 2' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      ),
     );
-    expect(within(tabs).getByRole('link', { name: 'Localities 3' })).not.toHaveClass('tab-active');
-    expect(tabs.querySelectorAll('.tab')).toHaveLength(2);
+    expect(within(tabs).getByRole('link', { name: 'Localities 3' })).not.toHaveAttribute(
+      'aria-current',
+    );
+    expect(within(tabs).getAllByRole('link')).toHaveLength(2);
     await waitFor(() => expect(names(container)).toEqual(['Hevaa', 'Курляндия']));
     const [gubanitsy, kurlandia] = rows(container);
     expect(gubanitsy.textContent).toMatch(/^Hevaa\s*Губаницы/);
@@ -778,13 +823,13 @@ describe('/places/parishes', () => {
     const { container } = renderAt('/places/parishes');
     await waitFor(() => expect(names(container)).toHaveLength(2));
     expect(screen.queryByRole('link', { name: 'Add parish' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Edit parish' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Actions' })).toBeNull();
   });
 
   test('editing a parish saves with the version it was loaded at', async () => {
     me.current = { isAdmin: true };
     renderAt('/places/parishes');
-    fireEvent.click((await screen.findAllByRole('link', { name: 'Edit parish' }))[0]);
+    follow(await editItem('Edit parish'));
     await screen.findByRole('region', { name: 'Edit parish' });
     await waitFor(() => expect(field('nameFi')).toHaveValue('Hevaa'));
     // The church: its locality by name, linked to the one it names; the
@@ -934,7 +979,9 @@ describe('/places/parishes', () => {
     expect(field('churchNew.nameRu')).toHaveAttribute('pattern', CYRILLIC_NAME_PATTERN);
     expect(field('churchNew.nameFi')).toHaveAttribute('type', 'hidden');
     expect(
-      field('churchNew.nameRu').closest('label')!.querySelector('.validator-hint'),
+      field('churchNew.nameRu')
+        .closest('[data-slot=field]')!
+        .querySelector('[data-slot=field-error]'),
     ).toHaveTextContent('Russian names are written in Cyrillic letters.');
     // Typed in Cyrillic, the Russian one: the Finnish one is asked for, in Latin letters.
     fireEvent.input(field('churchText'), { target: { value: 'Новая' } });
@@ -967,7 +1014,7 @@ describe('/places/parishes', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Unsaved changes' });
     expect(window.location.pathname).toBe('/places/parishes/5/edit');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Stay' }));
-    expect(dialog).not.toHaveAttribute('open');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(field('note')).toHaveValue('Не сохранено');
 
     // Undone, it is no change: the link leaves.
@@ -982,8 +1029,7 @@ describe('/places/parishes', () => {
     await waitFor(() => expect(field('nameRu')).toHaveValue('Губаницы'));
     fireEvent.input(field('nameFi'), { target: { value: 'Kupanitsa' } });
     fireEvent.click(screen.getByRole('link', { name: 'Parishes' }));
-    const dialog = screen.getByRole('dialog', { name: 'Unsaved changes', hidden: true });
-    await waitFor(() => expect(dialog).toHaveAttribute('open'));
+    const dialog = await screen.findByRole('dialog', { name: 'Unsaved changes' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Leave without saving' }));
     await waitFor(() => expect(window.location.pathname).toBe('/places/parishes'));
   });
@@ -1003,7 +1049,7 @@ describe('/places/parishes', () => {
     renderAt('/places/parishes/5/edit');
     fireEvent.click(await screen.findByRole('button', { name: 'Delete parish' }));
     fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete parish' }),
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete parish' }),
     );
 
     await waitFor(() => expect(window.location.pathname).toBe('/places/parishes'));
@@ -1021,12 +1067,13 @@ describe('/places/parishes', () => {
     renderAt('/places/parishes/5/edit');
     fireEvent.click(await screen.findByRole('button', { name: 'Delete parish' }));
     fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete parish' }),
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete parish' }),
     );
 
     expect(await screen.findByRole('alert')).toHaveTextContent('villages (1) or sources (1)');
     expect(window.location.pathname).toBe('/places/parishes/5/edit');
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
+    // No toast.
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
   test('a parish that villages and sources belong to says so and cannot be deleted', async () => {
@@ -1185,16 +1232,17 @@ describe('reactivity', () => {
 
     const { container } = renderAt('/places/villages');
     await waitFor(() => expect(names(container)).toHaveLength(3));
+    const editVillage = await editItem('Edit locality');
     await capture('village-edit-open', async () => {
-      fireEvent.click(screen.getAllByRole('link', { name: 'Edit locality' })[0]);
+      follow(editVillage);
       await waitFor(() => expect(field('spellings')).toHaveValue('Бедная Горка\nГорки'));
     });
     cleanup();
 
     renderAt('/places/parishes');
-    await screen.findAllByRole('link', { name: 'Edit parish' });
+    const editParish = await editItem('Edit parish');
     await capture('parish-edit-open', async () => {
-      fireEvent.click(screen.getAllByRole('link', { name: 'Edit parish' })[0]);
+      follow(editParish);
       await waitFor(() => expect(field('nameFi')).toHaveValue('Hevaa'));
     });
   });
@@ -1215,7 +1263,7 @@ describe('reactivity', () => {
     parishes.deleteFailsWith = { message: 'The parish still has villages (1) or sources (1).' };
     renderAt('/places/parishes/5/edit');
     fireEvent.click(await screen.findByRole('button', { name: 'Delete parish' }));
-    const confirm = within(screen.getByRole('dialog')).getByRole('button', {
+    const confirm = within(await screen.findByRole('dialog')).getByRole('button', {
       name: 'Delete parish',
     });
     await capture('parish-delete-refused', async () => {
@@ -1228,13 +1276,13 @@ describe('reactivity', () => {
     me.current = { isAdmin: true };
     renderAt('/places/parishes/5/edit');
     fireEvent.click(await screen.findByRole('button', { name: 'Delete parish' }));
-    const confirm = within(screen.getByRole('dialog')).getByRole('button', {
+    const confirm = within(await screen.findByRole('dialog')).getByRole('button', {
       name: 'Delete parish',
     });
     await capture('parish-delete', async () => {
       fireEvent.click(confirm);
       await waitFor(() => expect(window.location.pathname).toBe('/places/parishes'));
-      await screen.findAllByRole('link', { name: 'Edit parish' });
+      await screen.findAllByRole('button', { name: 'Actions' });
     });
   });
 });

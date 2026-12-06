@@ -2,7 +2,6 @@
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "app_open_menu": "Open menu",
   "breadcrumbs_label": "Breadcrumbs",
-  "app_close_menu": "Close menu",
   "toast_close": "Close",
   "app_loading": "Loading",
   "sidebar_language": "Language",

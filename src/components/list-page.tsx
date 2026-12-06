@@ -5,7 +5,11 @@ import { Show, createMemo, isPending } from 'solid-js';
 import { env } from 'virtual:solid-env/client';
 import AddIcon from '~icons/ri/add-line';
 
+import { Badge } from '~/components/ui/badge';
+import { Button } from '~/components/ui/button';
+import { Table, TableHead } from '~/components/ui/table';
 import { getCurrentUser } from '~/data/session';
+import { cn } from '~/lib/utils';
 import { m } from '~/paraglide/messages.js';
 
 // What the list pages share: the page frame (records, people, sources),
@@ -22,10 +26,10 @@ export default function ListPage(props: {
   children: JSX.Element;
 }) {
   return (
-    <main class="flex min-w-0 flex-1 flex-col gap-4 p-4 lg:p-8">
+    <main class="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-6">
       <Title>{`${props.title} - ${env.VITE_APP_NAME}`}</Title>
       <header class="flex flex-wrap items-center gap-2">
-        <h1 class="text-2xl font-bold">{props.heading ?? props.title}</h1>
+        <h1 class="text-2xl font-semibold tracking-tight">{props.heading ?? props.title}</h1>
         {props.aside}
       </header>
       {props.children}
@@ -35,16 +39,16 @@ export default function ListPage(props: {
 
 /** How many the list has, beside the heading. */
 export function CountBadge(props: { count: number | undefined }) {
-  return <span class="badge badge-sm">{props.count}</span>;
+  return <Badge variant="secondary">{props.count}</Badge>;
 }
 
 /** The list's Add button, at the header's right (unless `class` places it), for those who may add. */
 export function AddLink(props: { href: string; label: string; class?: string }) {
   return (
-    <a href={props.href} class={['btn btn-sm btn-primary', props.class ?? 'ml-auto']}>
-      <AddIcon class="size-4" aria-hidden="true" />
+    <Button as="a" href={props.href} size="sm" class={cn(props.class ?? 'ml-auto')}>
+      <AddIcon aria-hidden="true" />
       {props.label}
-    </a>
+    </Button>
   );
 }
 
@@ -79,7 +83,7 @@ export function ListBody(props: {
     <div class="transition-opacity" style={{ opacity: props.busy ? 0.5 : 1 }}>
       <Show
         when={props.count}
-        fallback={<p class="py-6 text-center text-base-content/60">{props.empty}</p>}
+        fallback={<p class="py-6 text-center text-muted-foreground">{props.empty}</p>}
       >
         {props.children}
       </Show>
@@ -87,11 +91,11 @@ export function ListBody(props: {
   );
 }
 
-/** A table in its scrolling box. */
+/** A table (shadcn's, scrolling sideways in its own box) in a bordered frame. */
 export function TableBox(props: { children: JSX.Element }) {
   return (
-    <div class="overflow-x-auto rounded-box border border-base-300">
-      <table class="table table-sm">{props.children}</table>
+    <div class="overflow-hidden rounded-lg border">
+      <Table>{props.children}</Table>
     </div>
   );
 }
@@ -100,9 +104,9 @@ export function TableBox(props: { children: JSX.Element }) {
 export function ActionsHeader(props: { when: boolean }) {
   return (
     <Show when={props.when}>
-      <th>
+      <TableHead>
         <span class="sr-only">{m.records_col_actions()}</span>
-      </th>
+      </TableHead>
     </Show>
   );
 }

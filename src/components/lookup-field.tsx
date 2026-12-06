@@ -1,9 +1,17 @@
 import type { JSX } from '@solidjs/web';
-import { For, Show, createMemo, createSignal } from 'solid-js';
+import { For, Show, createMemo, createSignal, createUniqueId } from 'solid-js';
 import ChevronIcon from '~icons/ri/arrow-down-s-line';
 
 import { createCombobox } from '~/components/combobox';
 import { type Fault, FieldError, ariaInvalid } from '~/components/form-fields';
+import { Field, FieldLabel } from '~/components/ui/field';
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupButton,
+  InputGroupInput,
+} from '~/components/ui/input-group';
+import { NativeSelect, NativeSelectOption } from '~/components/ui/native-select';
 import { FIELD_MAX } from '~/lib/field-limits';
 import { type Names, localName } from '~/lib/format';
 import { foldForSearch } from '~/lib/search-text';
@@ -218,16 +226,18 @@ export function LookupField(props: {
   };
 
   let input: HTMLInputElement | undefined;
+  // Names the fields of a row to add, where the lookup says what they add.
+  const createLabelId = createUniqueId();
 
   return (
-    <div class={['fieldset', props.class]}>
-      <label for={box.ids.input()} class="fieldset-legend">
-        {props.label}
-      </label>
+    <Field class={props.class}>
+      <FieldLabel for={box.ids.input()}>{props.label}</FieldLabel>
       <div class="relative">
-        <div class="input validator w-full pr-1">
-          <input
-            ref={(el) => (input = el)}
+        {/* The box is the peer its FieldError follows: it shows when the
+            server refused the text. */}
+        <InputGroup class="peer">
+          <InputGroupInput
+            ref={(el: HTMLInputElement) => (input = el)}
             id={box.ids.input()}
             name={props.textName}
             value={text()}
@@ -240,7 +250,6 @@ export function LookupField(props: {
             }
             autocomplete="off"
             maxlength={props.maxlength ?? FIELD_MAX.text}
-            class="grow"
             aria-invalid={ariaInvalid(props.invalid(props.textName))}
             onInput={(e) => typed(e.currentTarget.value)}
             onFocus={box.show}
@@ -248,58 +257,56 @@ export function LookupField(props: {
             onBlur={box.close}
             onKeyDown={box.onKeyDown}
           />
-          {/* Not a tab stop: the input is the control. Its mousedown keeps the
-              focus (and so the dropdown) where it is. */}
-          <button
-            type="button"
-            tabindex="-1"
-            aria-label={m.lookup_choices({ field: props.label })}
-            aria-expanded={box.open() ? 'true' : 'false'}
-            aria-controls={box.ids.list()}
-            class="btn btn-square btn-ghost btn-xs"
-            onMouseDown={(e) => {
-              e.preventDefault();
-              input?.focus();
-              if (box.shown()) box.close();
-              else {
-                setBrowsing(true);
-                box.show();
-              }
-            }}
-          >
-            <ChevronIcon class="size-5" aria-hidden="true" />
-          </button>
-        </div>
+          <InputGroupAddon align="inline-end">
+            {/* Not a tab stop: the input is the control. Its mousedown keeps
+                the focus (and so the dropdown) where it is. */}
+            <InputGroupButton
+              size="icon-xs"
+              tabindex="-1"
+              aria-label={m.lookup_choices({ field: props.label })}
+              aria-expanded={box.open() ? 'true' : 'false'}
+              aria-controls={box.ids.list()}
+              onMouseDown={(e: MouseEvent) => {
+                e.preventDefault();
+                input?.focus();
+                if (box.shown()) box.close();
+                else {
+                  setBrowsing(true);
+                  box.show();
+                }
+              }}
+            >
+              <ChevronIcon class="size-4" aria-hidden="true" />
+            </InputGroupButton>
+          </InputGroupAddon>
+        </InputGroup>
         <Show when={box.shown()}>
           <ul
             id={box.ids.list()}
             role="listbox"
             aria-label={props.label}
-            class="menu absolute top-full left-0 z-20 mt-1 max-h-64 w-full flex-nowrap overflow-y-auto rounded-box border border-base-300 bg-base-100 shadow-lg menu-sm"
+            class="absolute top-full left-0 z-20 mt-1 flex max-h-64 w-full flex-col gap-0.5 overflow-y-auto rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
             onMouseDown={(e) => e.preventDefault()}
           >
             <For each={matches()}>
               {(match) => (
+                // The row the keys are on is highlighted (aria-selected).
                 <li
                   id={box.ids.option(match.option.value)}
                   role="option"
                   aria-selected={box.isActive(match.option.value) ? 'true' : 'false'}
+                  class="flex cursor-default flex-wrap items-baseline gap-x-2 rounded-sm px-2 py-1.5 text-sm select-none hover:bg-accent hover:text-accent-foreground aria-selected:bg-accent aria-selected:text-accent-foreground"
+                  onClick={() => box.pick(match)}
                 >
-                  <span
-                    class={{ 'menu-active': box.isActive(match.option.value) }}
-                    onClick={() => box.pick(match)}
-                  >
-                    {match.option.label}
-                    <Show when={spelledApart(match)}>
-                      <span class="text-xs opacity-60">{match.spelling}</span>
-                    </Show>
-                  </span>
+                  {match.option.label}
+                  <Show when={spelledApart(match)}>
+                    <span class="text-xs text-muted-foreground">{match.spelling}</span>
+                  </Show>
                 </li>
               )}
             </For>
           </ul>
         </Show>
-        {/* A sibling of the .validator, which shows it when the server refused the text. */}
         <FieldError fault={props.invalid(props.textName)} />
       </div>
       {/* The row linked, posted as the id. A spelling several rows share,
@@ -308,10 +315,11 @@ export function LookupField(props: {
         when={undecided()}
         fallback={<input type="hidden" name={props.idName} value={id() ?? ''} />}
       >
-        <select
+        <NativeSelect
           name={props.idName}
           aria-label={m.lookup_several()}
-          class="validator select mt-1 w-full select-sm"
+          size="sm"
+          class="peer w-full"
           aria-invalid={ariaInvalid(props.invalid(props.idName))}
           onChange={(e) => {
             const chosen = Number(e.currentTarget.value) || null;
@@ -319,26 +327,37 @@ export function LookupField(props: {
             props.onChange?.({ text: text(), id: chosen });
           }}
         >
-          <option value="">{m.lookup_several()}</option>
+          <NativeSelectOption value="">{m.lookup_several()}</NativeSelectOption>
           <For each={several()}>
-            {(option) => <option value={option.value}>{option.label}</option>}
+            {(option) => (
+              <NativeSelectOption value={option.value}>{option.label}</NativeSelectOption>
+            )}
           </For>
-        </select>
+        </NativeSelect>
       </Show>
       <FieldError fault={props.invalid(props.idName)} />
       {/* A value naming no row: the fields of the row to add, prefilled from
-          the value as written, with the flag that asks the save for it. */}
+          the value as written, with the flag that asks the save for it; a
+          group named by what the lookup says they add, when it says. */}
       <Show when={unknown() ? props.lookup.create : undefined}>
         {(create) => (
-          <div class="mt-2">
+          <div
+            role="group"
+            aria-labelledby={create().label ? createLabelId : undefined}
+            class="flex flex-col gap-3"
+          >
             <input type="hidden" name={createName(props.textName)} value="on" />
             <Show when={create().label}>
-              {(label) => <p class="text-sm text-base-content/70">{label()}</p>}
+              {(label) => (
+                <p id={createLabelId} class="text-sm text-muted-foreground">
+                  {label()}
+                </p>
+              )}
             </Show>
             {create().fields(newPrefix(props.textName), typedText)}
           </div>
         )}
       </Show>
-    </div>
+    </Field>
   );
 }

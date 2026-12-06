@@ -15,6 +15,7 @@ import MoreIcon from '~icons/ri/more-2-fill';
 import type { QueryData } from '~/lib/query-data';
 import LocationPicker, { type MapMarker, parishPoints } from '~/components/location-picker';
 import { AddLink } from '~/components/list-page';
+import { ResponsiveMenu, ResponsiveMenuItem } from '~/components/responsive-menu';
 import PlacesTabs from '~/components/places-tabs';
 import { type PlaceMarker, getPlaceMarkers } from '~/data/places';
 import { finnishNamesShown, localName, namesOf } from '~/lib/format';
@@ -186,9 +187,9 @@ export interface RowActions {
  * `onPoint`), for admins (`actions`) a menu behind a "more" button with Edit
  * (a link) and Delete (which hands over to `onDelete`, the list's one
  * confirmation), and `more` on a line of its own under them (a link: a
- * button can't hold one). `id` marks the row for `scrollToRow`. The menu is
- * daisyUI's popover dropdown, anchored to its button: in the top layer, the
- * panel's scrolling can't clip it.
+ * button can't hold one). `id` marks the row for `scrollToRow`. The menu
+ * (ResponsiveMenu: a dropdown, or a drawer on a phone) opens in a portal,
+ * so the panel's scrolling can't clip it.
  */
 export function MapListRow(props: {
   id: number;
@@ -199,15 +200,17 @@ export function MapListRow(props: {
   more?: JSX.Element;
   children: JSX.Element;
 }) {
-  const menuId = () => `row-menu-${props.id}`;
   return (
     <li
       data-row={props.id}
-      class={['list-row items-center gap-1 px-2 py-2', { 'bg-primary/10': props.selected }]}
+      class={[
+        'flex flex-wrap items-center gap-1 rounded-md px-2 py-2 transition-colors',
+        props.selected ? 'bg-accent text-accent-foreground' : 'hover:bg-muted/60',
+      ]}
     >
       <button
         type="button"
-        class="list-col-grow flex min-w-0 cursor-pointer flex-col items-start gap-0.5 text-left"
+        class="flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-0.5 rounded-sm text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
         aria-pressed={props.selected ? 'true' : 'false'}
         onClick={() => props.onSelect()}
         onPointerEnter={() => props.onPoint?.(true)}
@@ -219,49 +222,26 @@ export function MapListRow(props: {
       </button>
       <Show when={props.actions}>
         {(actions) => (
-          <>
-            <button
-              type="button"
-              class="btn btn-square btn-ghost btn-sm [anchor-name:var(--menu-anchor)]"
-              style={{ '--menu-anchor': `--${menuId()}` }}
-              popovertarget={menuId()}
-              aria-label={m.places_row_actions()}
-              title={m.places_row_actions()}
+          <ResponsiveMenu
+            label={m.places_row_actions()}
+            icon={<MoreIcon aria-hidden="true" />}
+            size="icon-sm"
+          >
+            <ResponsiveMenuItem href={actions().editHref} icon={<EditIcon aria-hidden="true" />}>
+              {actions().edit}
+            </ResponsiveMenuItem>
+            {/* Picked once the menu has closed: the dialog opens. */}
+            <ResponsiveMenuItem
+              variant="destructive"
+              icon={<DeleteIcon aria-hidden="true" />}
+              onSelect={() => actions().onDelete()}
             >
-              <MoreIcon class="size-4" aria-hidden="true" />
-            </button>
-            <ul
-              id={menuId()}
-              popover
-              class="dropdown dropdown-end menu w-48 rounded-box bg-base-100 shadow-sm [position-anchor:var(--menu-anchor)]"
-              style={{ '--menu-anchor': `--${menuId()}` }}
-            >
-              <li>
-                <a href={actions().editHref}>
-                  <EditIcon class="size-4" aria-hidden="true" />
-                  {actions().edit}
-                </a>
-              </li>
-              <li>
-                {/* The menu closes itself (popovertargetaction), the dialog opens. */}
-                <button
-                  type="button"
-                  class="text-error"
-                  popovertarget={menuId()}
-                  popovertargetaction="hide"
-                  onClick={() => actions().onDelete()}
-                >
-                  <DeleteIcon class="size-4" aria-hidden="true" />
-                  {actions().delete}
-                </button>
-              </li>
-            </ul>
-          </>
+              {actions().delete}
+            </ResponsiveMenuItem>
+          </ResponsiveMenu>
         )}
       </Show>
-      <Show when={props.more}>
-        {(more) => <div class="list-col-wrap col-start-1">{more()}</div>}
-      </Show>
+      <Show when={props.more}>{(more) => <div class="basis-full">{more()}</div>}</Show>
     </li>
   );
 }
@@ -283,7 +263,7 @@ export function RowNames(props: {
   return (
     <span class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
       <span class="font-medium">{localName(props.names)}</span>
-      <Show when={other()}>{(name) => <span class="text-base-content/60">{name()}</span>}</Show>
+      <Show when={other()}>{(name) => <span class="text-muted-foreground">{name()}</span>}</Show>
       {props.children}
     </span>
   );
@@ -297,11 +277,11 @@ export const scrollToRow = (list: HTMLElement | undefined, id: number) =>
 
 /**
  * The bottom of a places list's panel, for admins: its Add button, in a bar as
- * tall as a form's (min-h-18), level with the sidebar's account corner.
+ * tall as a form's (min-h-16).
  */
 export function MapListFoot(props: { href: string; label: string }) {
   return (
-    <div class="flex min-h-18 items-center justify-center border-t border-base-300 bg-base-100/90 px-4 backdrop-blur-md">
+    <div class="flex min-h-16 items-center justify-center border-t bg-background/90 px-4 backdrop-blur-md">
       <AddLink href={props.href} label={props.label} class="" />
     </div>
   );
@@ -310,7 +290,7 @@ export function MapListFoot(props: { href: string; label: string }) {
 /** The top of a places list's panel: the places tabs, then `children` (the search). */
 export function MapListHead(props: { current: 'villages' | 'parishes'; children?: JSX.Element }) {
   return (
-    <div class="flex flex-col gap-3 border-b border-base-300 px-4 pt-2 pb-3 lg:pt-3">
+    <div class="flex flex-col gap-3 border-b px-4 pt-2 pb-3 lg:pt-3">
       <PlacesTabs current={props.current} />
       {props.children}
     </div>

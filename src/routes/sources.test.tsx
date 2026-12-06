@@ -309,7 +309,8 @@ describe('/sources', () => {
     await waitFor(() => expect(field('title')).toBeTruthy());
     // Each field's error waits, hidden, for the browser or the server.
     expect(field('yearFrom')!.nextElementSibling).toHaveTextContent('Four digits, e.g. 1895');
-    expect(field('yearFrom')!.nextElementSibling).toHaveClass('validator-hint', 'hidden');
+    expect(field('yearFrom')!.nextElementSibling).toHaveAttribute('data-slot', 'field-error');
+    expect(field('yearFrom')!.nextElementSibling).toHaveClass('hidden');
     fireEvent.submit(document.querySelector('main form') as HTMLFormElement);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Check the marked fields.');
@@ -348,7 +349,7 @@ describe('/sources', () => {
     expect(field('kind')).toHaveValue('taxpayers');
     fireEvent.click(screen.getByRole('button', { name: 'Delete source' }));
     fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete source' }),
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete source' }),
     );
     await waitFor(() => expect(window.location.pathname).toBe('/sources'));
     expect(sources.deleted[0].get('id')).toBe('5');
@@ -539,7 +540,7 @@ describe('/sources/:id', () => {
     fireEvent.mouseLeave(victor);
     await waitFor(() => expect(bands[0]).toHaveClass('bg-primary/10'));
     fireEvent.mouseEnter(bands[0]);
-    await waitFor(() => expect(victor).toHaveClass('bg-base-200'));
+    await waitFor(() => expect(victor).toHaveClass('bg-muted'));
   });
 
   test('admins add photos: listed in file-name order, with the page each name gives', async () => {
@@ -651,7 +652,7 @@ describe('/sources/:id', () => {
     const column = await screen.findByRole('complementary', { name: "This page's records" });
     await within(column).findByText('Виктор');
     fireEvent.click(screen.getByRole('button', { name: 'Remove photo' }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent(
       'Removes this photo and its thumbnail from the source. The pages after it move up by one. ' +
         '2 records were transcribed from this page. They stay, and are edited on their own pages from then on.',

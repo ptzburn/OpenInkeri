@@ -3,12 +3,14 @@ import { Show } from 'solid-js';
 import PreviousIcon from '~icons/ri/arrow-left-s-line';
 import NextIcon from '~icons/ri/arrow-right-s-line';
 
+import { Button } from '~/components/ui/button';
 import { m } from '~/paraglide/messages.js';
 
 /**
- * A long list's previous and next links around "page 2 of 7"; nothing when
- * it has a single page. `link` builds a page's URL (keeping the list's
- * search and filters).
+ * A long list's pages, as shadcn's data table ends: "Page 2 of 7" and the
+ * previous and next links at the bottom right; nothing when it has a single
+ * page. `link` builds a page's URL (keeping the list's search and filters).
+ * Links, not buttons, so paging works before JavaScript loads.
  */
 export default function Pagination(props: {
   page: number;
@@ -18,26 +20,24 @@ export default function Pagination(props: {
 }) {
   return (
     <Show when={props.pages > 1}>
-      <nav aria-label={props.label} class="mt-4 flex items-center justify-center gap-4">
-        <div class="join">
-          <PageLink
-            href={props.link(props.page - 1)}
-            disabled={props.page <= 1}
-            label={m.records_previous()}
-          >
-            <PreviousIcon class="size-5" aria-hidden="true" />
-          </PageLink>
-          <span class="join-item btn pointer-events-none btn-sm">
-            {m.records_page_of({ page: props.page, pages: props.pages })}
-          </span>
-          <PageLink
-            href={props.link(props.page + 1)}
-            disabled={props.page >= props.pages}
-            label={m.records_next()}
-          >
-            <NextIcon class="size-5" aria-hidden="true" />
-          </PageLink>
-        </div>
+      <nav aria-label={props.label} class="flex items-center justify-end gap-2">
+        <span class="text-sm font-medium tabular-nums">
+          {m.records_page_of({ page: props.page, pages: props.pages })}
+        </span>
+        <PageLink
+          href={props.link(props.page - 1)}
+          disabled={props.page <= 1}
+          label={m.records_previous()}
+        >
+          <PreviousIcon aria-hidden="true" />
+        </PageLink>
+        <PageLink
+          href={props.link(props.page + 1)}
+          disabled={props.page >= props.pages}
+          label={m.records_next()}
+        >
+          <NextIcon aria-hidden="true" />
+        </PageLink>
       </nav>
     </Show>
   );
@@ -53,20 +53,14 @@ function PageLink(props: {
     <Show
       when={!props.disabled}
       fallback={
-        <span
-          class="join-item btn btn-disabled btn-sm"
-          role="button"
-          tabindex="-1"
-          aria-disabled="true"
-          aria-label={props.label}
-        >
+        <Button variant="outline" size="icon-sm" disabled aria-label={props.label}>
           {props.children}
-        </span>
+        </Button>
       }
     >
-      <a href={props.href} class="join-item btn btn-sm" aria-label={props.label}>
+      <Button as="a" href={props.href} variant="outline" size="icon-sm" aria-label={props.label}>
         {props.children}
-      </a>
+      </Button>
     </Show>
   );
 }

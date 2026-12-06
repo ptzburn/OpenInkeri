@@ -2,7 +2,6 @@
   "$schema": "https://inlang.com/schema/inlang-message-format",
   "app_open_menu": "Открыть меню",
   "breadcrumbs_label": "Путь к странице",
-  "app_close_menu": "Закрыть меню",
   "toast_close": "Закрыть",
   "app_loading": "Загрузка",
   "sidebar_language": "Язык",

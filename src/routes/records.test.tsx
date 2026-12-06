@@ -475,9 +475,12 @@ vi.mock('~/data/records', async () => {
 
 const renderAt = (url: string) => renderPage(url, { toasts: true });
 
-// The child column's names; English shows the Finnish form when there is one.
+// The child column's names (bold, unlike the badges and buttons beside
+// them); English shows the Finnish form when there is one.
 const childNames = (container: HTMLElement) =>
-  [...container.querySelectorAll('tbody tr .font-medium')].map((el) => el.textContent);
+  [...container.querySelectorAll('tbody tr span.font-medium:not([data-slot])')].map(
+    (el) => el.textContent,
+  );
 
 afterEach(() => {
   cleanup();
@@ -541,14 +544,15 @@ describe('/records', () => {
     await waitFor(() => expect(childNames(container)[0]).toBe('Ребёнок 52'));
     const tabs = screen.getByRole('navigation', { name: 'Record type' });
     const baptisms = screen.getByRole('link', { name: /Baptisms/ });
-    expect(baptisms).toHaveClass('tab-active');
+    expect(baptisms).toHaveAttribute('aria-current', 'page');
     expect(baptisms).toHaveTextContent('120');
 
     fireEvent.click(screen.getByRole('link', { name: /Taxpayers/ }));
     expect(await screen.findByText('There are no records of this type yet.')).toBeInTheDocument();
     expect(getRecords).toHaveBeenLastCalledWith('taxpayers', 'ребёнок', 1, null);
-    expect(screen.getByRole('link', { name: /Taxpayers/ })).toHaveClass('tab-active');
-    expect(tabs.querySelectorAll('.tab')).toHaveLength(5);
+    expect(screen.getByRole('link', { name: /Taxpayers/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: /Baptisms/ })).not.toHaveAttribute('aria-current');
+    expect(within(tabs).getAllByRole('link')).toHaveLength(5);
     // The search form sends the kind along, for searching before JavaScript.
     expect(container.querySelector('input[type=hidden][name=kind]')).toHaveValue('taxpayers');
   });
@@ -652,9 +656,8 @@ describe('editing a baptism', () => {
   }
   const field = (name: string) =>
     document.querySelector(`[name="${name}"]`) as HTMLInputElement | HTMLSelectElement;
-  // The value of the radio checked in a group.
-  const picked = (name: string) =>
-    document.querySelector<HTMLInputElement>(`[name="${name}"]:checked`)?.value;
+  // The value a row of buttons (one picked, like radios) posts.
+  const picked = (name: string) => field(name).value;
 
   test('a mention links to its person, or says who it is as the record is saved', async () => {
     await openMaria();
@@ -666,7 +669,7 @@ describe('editing a baptism', () => {
     expect(choice).toHaveAttribute('type', 'radio');
     expect(choice.value).toBe('');
     expect(choice).toBeChecked();
-    const child = choice.closest('fieldset')!;
+    const child = choice.closest<HTMLElement>('[data-slot=field-set]')!;
     const search = child.querySelector('input[type=search]') as HTMLInputElement;
     fireEvent.input(search, { target: { value: 'Варис' } });
     const found = await within(child).findByRole('radio', { name: /Maria Varis/ });
@@ -674,9 +677,11 @@ describe('editing a baptism', () => {
     expect(
       within(child)
         .getByRole('radio', { name: /Juho Varis/ })
-        .closest('label'),
+        .closest('[data-slot=radio-group-item]'),
     ).toHaveTextContent('1860–');
     fireEvent.click(found);
+    // Kobalte's radio group settles the inputs' checked state with its next update.
+    flush();
     fireEvent.submit(document.querySelector('main form') as HTMLFormElement);
 
     await waitFor(() => expect(window.location.pathname).toBe('/records'));
@@ -692,6 +697,7 @@ describe('editing a baptism', () => {
     await waitFor(() => expect(field('child.nameRu')).toBeTruthy());
     fireEvent.input(field('child.nameRu'), { target: { value: 'Мария' } });
     fireEvent.click(screen.getAllByRole('radio', { name: 'New person from this mention' })[0]);
+    flush();
     fireEvent.submit(field('child.nameRu').closest('form')!);
 
     await waitFor(() => expect(editing.saved).toHaveLength(1));
@@ -809,11 +815,13 @@ describe('editing a baptism', () => {
 
   test('a name is split as it is typed, and the parts show on one line', async () => {
     await openMaria();
-    const summary = () =>
-      field('child.givenRu').closest('details')!.querySelector('summary')!.textContent;
+    // The line of parts (the toggle that opens their fields) of a name's field.
+    const parts = (name: string) => field(name).closest('[data-slot=collapsible]')!;
+    const line = (name: string) => parts(name).querySelector('[data-slot=collapsible-trigger]')!;
     // As stored: the child's given name; the parts' fields folded away.
-    expect(summary()).toContain('Russian: Given name Мария');
-    expect(field('child.givenRu').closest('details')).not.toHaveAttribute('open');
+    expect(line('child.givenRu').textContent).toContain('Russian: Given name Мария');
+    expect(parts('child.givenRu')).toHaveAttribute('data-closed');
+    expect(line('child.givenRu')).toHaveAttribute('aria-expanded', 'false');
     expect(field('child.split')).toHaveValue('auto');
 
     const { artifact } = await captureArtifact(
@@ -827,14 +835,13 @@ describe('editing a baptism', () => {
         expect(field('mother.patronymicRu')).toHaveValue('Ивановна');
         expect(field('mother.surnameRu')).toHaveValue('Варис');
         expect(field('mother.maidenRu')).toHaveValue('Лайтинен');
-        const line = field('mother.givenRu').closest('details')!.querySelector('summary')!;
-        expect(line).toHaveTextContent(
+        expect(line('mother.givenRu')).toHaveTextContent(
           'Russian: Given name Анна · Patronymic Ивановна · Surname Варис · Maiden name Лайтинен',
         );
         // Text that isn't a name stays whole.
         fireEvent.input(field('mother.nameFi'), { target: { value: 'tuntematon' } });
         flush();
-        expect(line).toHaveTextContent('Finnish: not split into parts');
+        expect(line('mother.givenRu')).toHaveTextContent('Finnish: not split into parts');
       },
       { scenario: 'record-name-split' },
     );
@@ -915,11 +922,23 @@ describe('editing a baptism', () => {
     expect(field('placeId')).toHaveValue('1');
     expect(field('placeText')).toHaveValue('Горкка');
     expect(field('officiantId')).toHaveValue('7');
-    // A baptism's choices are rows of buttons: the one checked.
+    // A baptism's choices are rows of buttons: the one pressed.
     expect(picked('location')).toBe('pastorate');
+    expect(screen.getByRole('button', { name: 'At the parsonage' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'In church' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
     expect(field('multipleBirth')).toHaveValue('2');
     expect(picked('child.sex')).toBe('female');
     expect(picked('illegitimate')).toBe('');
+    expect(screen.getByRole('button', { name: 'In wedlock' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(picked('status')).toBe('ok');
     expect(field('father.nameRu')).toHaveValue('Иоанн Адамов Варис');
     expect(field('child.givenRu')).toHaveValue('Мария');
@@ -931,6 +950,14 @@ describe('editing a baptism', () => {
     const form = await openMaria();
     fireEvent.input(field('mother.nameRu'), { target: { value: 'Анна' } });
     fireEvent.change(field('placeId'), { target: { value: '2' } });
+    // A row of buttons posts the one clicked; a click on it again keeps it.
+    fireEvent.click(screen.getByRole('button', { name: 'In church' }));
+    fireEvent.click(screen.getByRole('button', { name: 'In church' }));
+    flush();
+    expect(screen.getByRole('button', { name: 'In church' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     fireEvent.submit(form);
 
     await waitFor(() => expect(window.location.pathname).toBe('/records'));
@@ -941,6 +968,7 @@ describe('editing a baptism', () => {
     expect(saved.get('mother.nameRu')).toBe('Анна');
     expect(saved.get('placeId')).toBe('2');
     expect(saved.get('date')).toBe('12.03.1895');
+    expect(saved.get('location')).toBe('church');
     expect(saved.get('returnQ')).toBe('мария');
   });
 
@@ -957,7 +985,7 @@ describe('editing a baptism', () => {
     expect(field('date')).toHaveAttribute('aria-invalid', 'true');
     expect(field('birthDate')).not.toHaveAttribute('aria-invalid');
     // Under each field, why: the server's reason, or to check the value.
-    expect(field('sourceId').nextElementSibling).toHaveTextContent(
+    expect(field('sourceId').closest('[data-slot=field]')).toHaveTextContent(
       'That source holds another type of record.',
     );
     expect(field('date').nextElementSibling).toHaveTextContent('Check this value.');
@@ -1150,9 +1178,9 @@ describe('adding and deleting records', () => {
     // though Enter still saves.
     const buttons = [...form.querySelectorAll('button[type="submit"]')];
     expect(buttons[0]).toHaveTextContent('Save');
-    expect(buttons[0]).not.toHaveClass('btn-primary');
+    expect(buttons[0]).toHaveAttribute('data-variant', 'outline');
     expect(buttons[1]).toHaveTextContent('Save and add next');
-    expect(buttons[1]).toHaveClass('btn-primary');
+    expect(buttons[1]).toHaveAttribute('data-variant', 'default');
   });
 
   test("a new record's form opens beside the page photo, on its page", async () => {
@@ -1277,7 +1305,8 @@ describe('adding and deleting records', () => {
     fireEvent.input(field('placeText'), { target: { value: 'Новая' } });
     await waitFor(() => expect(field('placeNew.nameRu')).toHaveValue('Новая'));
     expect(field('placeNew.coordinates')).toHaveValue('');
-    const box = field('placeNew.nameRu').closest('.fieldset') as HTMLElement;
+    // The place's field, with the fields that add its locality.
+    const box = field('placeText').closest<HTMLElement>('[data-slot=field]')!;
     fireEvent.click(within(box).getByRole('button', { name: 'Locate on map' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Where Новая stands' });
@@ -1293,7 +1322,7 @@ describe('adding and deleting records', () => {
     expect(field('placeNew.nameFi')).toHaveValue('Uusikylä');
     expect(field('placeNew.parishId')).toHaveValue('7');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Done' }));
-    await waitFor(() => expect(dialog).not.toHaveAttribute('open'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(within(box).getByRole('button', { name: 'Change' })).toBeInTheDocument();
   });
 
@@ -1347,7 +1376,7 @@ describe('adding and deleting records', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Delete record' }));
     fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete record' }),
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete record' }),
     );
     await waitFor(() => expect(window.location.pathname).toBe('/records'));
     const [deleted] = editing.deleted;

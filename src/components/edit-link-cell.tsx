@@ -1,25 +1,30 @@
 import { Show } from 'solid-js';
 import EditIcon from '~icons/ri/pencil-line';
 
+import { Button } from '~/components/ui/button';
+import { TableCell } from '~/components/ui/table';
+
 /**
  * A table row's edit link, in a narrow last column of its own; nothing
  * without `href` (for those who may not edit). The header's matching cell is
- * an <th> holding only a screen-reader label.
+ * a TableHead holding only a screen-reader label (ActionsHeader).
  */
 export default function EditLinkCell(props: { href?: string; label: string }) {
   return (
     <Show when={props.href}>
       {(href) => (
-        <td class="w-0 text-right">
-          <a
+        <TableCell class="w-0 text-right">
+          <Button
+            as="a"
             href={href()}
-            class="btn btn-square btn-ghost btn-xs"
+            variant="ghost"
+            size="icon-sm"
             aria-label={props.label}
             title={props.label}
           >
-            <EditIcon class="size-4" aria-hidden="true" />
-          </a>
-        </td>
+            <EditIcon aria-hidden="true" />
+          </Button>
+        </TableCell>
       )}
     </Show>
   );

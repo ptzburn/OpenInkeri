@@ -48,7 +48,7 @@ export default function SourcePages(props: RouteProps<'/sources/:id/'>) {
   const canEdit = useCanEdit('source-pages-me');
 
   return (
-    <main class="flex min-w-0 flex-1 flex-col gap-4 p-4 lg:p-8">
+    <main class="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-6">
       <Show when={source()} fallback={<p>{m.source_missing()}</p>}>
         {(s) => (
           <div
@@ -57,8 +57,8 @@ export default function SourcePages(props: RouteProps<'/sources/:id/'>) {
           >
             <Title>{`${s().title} - ${env.VITE_APP_NAME}`}</Title>
             <header class="flex flex-col gap-1">
-              <h1 class="text-2xl font-bold">{s().title}</h1>
-              <p class="flex flex-wrap gap-x-3 text-sm text-base-content/70">
+              <h1 class="text-2xl font-semibold tracking-tight">{s().title}</h1>
+              <p class="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
                 <span>{recordKindLabels[s().kind]()}</span>
                 <Show when={localName(s().parish)}>{(name) => <span>{name()}</span>}</Show>
                 <span class="tabular-nums">{yearSpan(s().yearFrom, s().yearTo)}</span>
@@ -70,7 +70,7 @@ export default function SourcePages(props: RouteProps<'/sources/:id/'>) {
             </Show>
             <Show
               when={s().pages.length}
-              fallback={<p class="py-6 text-center text-base-content/60">{m.source_no_pages()}</p>}
+              fallback={<p class="py-6 text-center text-muted-foreground">{m.source_no_pages()}</p>}
             >
               <ul class="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3">
                 <For each={s().pages} keyed={(page) => page.position}>
@@ -78,7 +78,7 @@ export default function SourcePages(props: RouteProps<'/sources/:id/'>) {
                     <li>
                       <a
                         href={paths.sources(s().id).pages(String(page().position))()}
-                        class="group flex flex-col items-center gap-1 rounded-box p-1 hover:bg-base-200"
+                        class="flex flex-col items-center gap-1 rounded-lg p-1 transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                       >
                         <img
                           src={photoUrl('thumbs', page().key)}
@@ -86,9 +86,9 @@ export default function SourcePages(props: RouteProps<'/sources/:id/'>) {
                           width={page().width}
                           height={page().height}
                           loading="lazy"
-                          class="h-auto w-full rounded-sm border border-base-300 bg-base-200"
+                          class="h-auto w-full rounded-sm border bg-muted"
                         />
-                        <span class="text-xs text-base-content/70 tabular-nums">
+                        <span class="text-xs text-muted-foreground tabular-nums">
                           {pageName(page().position, page().label)}
                         </span>
                       </a>
