@@ -1,14 +1,11 @@
 // A PDF's pages as page photos, made in the browser: pdf.js draws each page
-// on a canvas at the size the server keeps a page's copy (src/server/
-// page-photos.ts), and it goes up as a JPEG through the same upload as a
-// photo (./page-upload.tsx). Nothing about PDFs reaches the server. pdf.js
-// (and its worker) loads only when a PDF is picked.
+// on a canvas at the size of a page's copy, and it goes up through the same
+// upload as a photo (./page-upload.tsx), as its copies (./page-copies.ts).
+// Nothing about PDFs reaches the server. pdf.js (and its worker) loads only
+// when a PDF is picked.
 import type * as PdfJs from 'pdfjs-dist';
 
-/** The long side a page is drawn at, in pixels: the server's copy is at most this. */
-const LONG_SIDE = 2500;
-/** The JPEG's quality: the server makes its own WebP copy of it. */
-const QUALITY = 0.92;
+import { PAGE_COPY } from '~/lib/photos';
 
 let library: Promise<typeof PdfJs> | undefined;
 
@@ -43,8 +40,8 @@ export interface PdfPages {
    * went up already, as it does photos.
    */
   hash: (page: number) => Promise<string>;
-  /** Page `page` (from 1), drawn as a JPEG. */
-  render: (page: number) => Promise<Blob>;
+  /** Page `page` (from 1), drawn on a canvas as large as a page's copy; the caller lets go of it. */
+  draw: (page: number) => Promise<HTMLCanvasElement>;
   /** Lets go of the PDF (and pdf.js's copy of it). */
   close: () => void;
 }
@@ -63,28 +60,23 @@ export async function openPdf(file: File): Promise<PdfPages> {
   return {
     count: doc.numPages,
     hash: (page) => sha256(new TextEncoder().encode(`${fileHash}:${page}`)),
-    async render(page) {
+    async draw(page) {
       const proxy = await doc.getPage(page);
       const natural = proxy.getViewport({ scale: 1 });
       const viewport = proxy.getViewport({
-        scale: LONG_SIDE / Math.max(natural.width, natural.height),
+        scale: PAGE_COPY.size / Math.max(natural.width, natural.height),
       });
       const canvas = document.createElement('canvas');
       canvas.width = Math.round(viewport.width);
       canvas.height = Math.round(viewport.height);
       try {
         await proxy.render({ canvas, viewport }).promise;
-        return await new Promise<Blob>((resolve, reject) =>
-          canvas.toBlob(
-            (blob) => (blob ? resolve(blob) : reject(new Error('The page could not be drawn.'))),
-            'image/jpeg',
-            QUALITY,
-          ),
-        );
+        return canvas;
+      } catch (error) {
+        canvas.width = canvas.height = 0;
+        throw error;
       } finally {
         proxy.cleanup();
-        // A canvas this size holds ~25 MB until it is collected.
-        canvas.width = canvas.height = 0;
       }
     },
     close: () => void task.destroy(),
