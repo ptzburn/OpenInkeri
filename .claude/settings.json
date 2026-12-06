@@ -20,22 +20,6 @@
     ]
   },
   "enabledPlugins": {
-    "cloudflare@cloudflare": true,
-    "daisyui@daisyui": true,
-    "superpowers@claude-plugins-official": true
-  },
-  "extraKnownMarketplaces": {
-    "cloudflare": {
-      "source": {
-        "source": "github",
-        "repo": "cloudflare/skills"
-      }
-    },
-    "daisyui": {
-      "source": {
-        "source": "github",
-        "repo": "saadeghi/daisyui"
-      }
-    }
+    "cloudflare@anthropic-plugin-directory": true
   }
 }

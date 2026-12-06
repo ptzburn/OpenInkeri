@@ -2,7 +2,7 @@
 
 This is a SolidJS 2.x project (`solid-js` 2.0). Solid is not React: components run once (there is no re-render), reactivity is fine-grained through signals, and effects/memos have Solid-specific semantics. Do not port React patterns.
 
-Solid 2 is also not Solid 1, nor its 2.0 betas and release candidates. Most Solid code you have seen is 1.x, and much of it is wrong here. When unsure about an API, check the docs (below) instead of relying on memory.
+Solid 2 is also not Solid 1, nor its 2.0 betas and release candidates. Most Solid code you have seen is 1.x, and much of it is wrong here. Before writing Solid code, load the `solid-2.0` primer skill; when unsure about an API, look it up in the `solid-2.0-cheatsheet` skill or the docs (below) instead of relying on memory. The rules below are the ones this app trips on most, with its own conventions; the primer and cheatsheet are the general reference.
 
 ## Solid 2 rules (vs. Solid 1 habits)
 
@@ -18,7 +18,7 @@ Solid 2 is also not Solid 1, nor its 2.0 betas and release candidates. Most Soli
 - **JSX:** no `classList` (use object/array `class`), no `use:` directives (use `ref` callbacks), no `on:`/`attr:`/`bool:` prefixes, no `/*@once*/`.
 - **Bindings:** an event handler is bound once, so read reactive values inside the handler function (`onClick={() => (on() ? a() : b())}`), not in the expression that picks it. A `ref` callback owns nothing: create memos, effects and cleanups in the component body. A `value`/`checked` binding re-runs whenever another binding of its template changes (an `aria-invalid` after a refused save), so an input the user edits keeps its text in a signal set from `onInput` (a writable derivation `createSignal(() => props.value)` when it starts from a prop), or the re-run writes the old value over what was typed.
 
-Full list: [Migrating from Solid 1.x](https://docs.solidjs.com/migration/from-solid-1.md).
+Full list: the cheatsheet's "What changed from 1.x" section, or [Migrating from Solid 1.x](https://docs.solidjs.com/migration/from-solid-1.md).
 
 The linter (`eslint-plugin-solid` v2 rules, configured in vite.config.ts) catches many of these. Run `npm run check` (format, lint, type check) after editing components and fix what it reports.
 
@@ -44,6 +44,8 @@ Read the relevant page before using an API you haven't used in this codebase, be
 
 The installed packages ship agent skills that match their exact installed versions. They are wrapped in `.claude/skills/` so they load automatically; the sources are:
 
+- `node_modules/solid-js/skills/solid-2.0/SKILL.md` — the Solid 2 primer: the three rules that matter most, the 1.x → 2.0 corrections, and the primitives to reach for. Read it before writing or reviewing Solid code.
+- `node_modules/solid-js/skills/solid-2.0-cheatsheet/SKILL.md` — the full API reference (also `node_modules/solid-js/CHEATSHEET.md`): every primitive's exact signature and the list of removed 1.x APIs with their replacements. Search it for a name instead of reading it whole.
 - `node_modules/solid-js/skills/reactivity-diagnostics/SKILL.md` — repair guide mapping every dev-mode diagnostic code (e.g. `REACTIVE_WRITE_IN_OWNED_SCOPE`, `STRICT_READ_UNTRACKED`) to its prescribed fix. Read it whenever a Solid diagnostic code appears in test output or the browser console.
 - `node_modules/@solidjs/diagnostics/skills/agent-loops/SKILL.md` — how to capture reactive evidence (which scopes re-ran and why, wasted recomputes, cost tables) and assert budgets, in tests and against live pages.
 - `node_modules/@solidjs/web/skills/server-components/SKILL.md` — rules for writing `"use server"` server components and their client slots.
@@ -66,7 +68,7 @@ Docs: `https://orm.drizzle.team/llms.txt` is the index. Use the SQLite pages (`h
 
 ## daisyUI
 
-Styling is Tailwind CSS 4 + daisyUI 5. The `daisyui` plugin (enabled in `.claude/settings.json`) provides the official daisyUI skill: read it before writing markup. Its examples are plain HTML; in Solid JSX keep `class` (never `className`) and replace inline `onclick="..."` strings with `onClick` handlers or `ref` callbacks. Don't install `daisyui-blueprint` from the same marketplace — it needs a paid license.
+Styling is Tailwind CSS 4 + daisyUI 5, configured from CSS (`src/app.css`) with no JS config file. In Solid JSX keep `class` (never `className`).
 
 ## better-auth
 

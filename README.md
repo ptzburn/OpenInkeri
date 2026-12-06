@@ -99,18 +99,16 @@ The Worker's secrets (`BETTER_AUTH_SECRET`, `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_S
 [Claude Code](https://code.claude.com/docs) is preinstalled in the dev container. The project shares one Claude Code setup through the repo:
 
 - `CLAUDE.md`: project instructions every session starts with.
-- `.claude/settings.json`: team settings: no Claude attribution in commits or PRs, the plugins below, and commands Claude may run without asking.
+- `.claude/settings.json`: team settings: no Claude attribution in commits or PRs, the plugin below, and commands Claude may run without asking.
 - `.claude/skills/`: Solid skills that point at the docs shipped with the installed packages.
 
-The first time, run `claude` in the dev container terminal and log in with your own account. When it asks whether to trust this folder, say yes; the shared settings only apply after that. Then install the team plugins once:
+The first time, run `claude` in the dev container terminal and log in with your own account. When it asks whether to trust this folder, say yes; the shared settings only apply after that. Then install the team plugin once:
 
 ```bash
-claude plugin install cloudflare@cloudflare --scope project
-claude plugin install superpowers@claude-plugins-official --scope project
+claude plugin install cloudflare@anthropic-plugin-directory --scope project
 ```
 
 - **cloudflare:** skills and docs for Workers, Wrangler, and other Cloudflare products.
-- **superpowers:** workflows for brainstorming, planning, test-driven development, systematic debugging, and code review.
 
 For personal tweaks, use `.claude/settings.local.json`. It's git-ignored.
 
