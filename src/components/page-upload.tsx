@@ -12,6 +12,7 @@ import FolderIcon from '~icons/ri/folder-add-line';
 import AddIcon from '~icons/ri/image-add-line';
 
 import { TableBox } from '~/components/list-page';
+import { type PageBody, canvasBody, photoBody } from '~/components/page-copies';
 import { type PdfPages, isPdf, openPdf, sha256 } from '~/components/pdf-pages';
 import { Button } from '~/components/ui/button';
 import { Card, CardContent } from '~/components/ui/card';
@@ -49,6 +50,21 @@ interface Row {
 /** A PDF page pdf.js couldn't draw. */
 class PdfPageError extends Error {}
 
+/**
+ * How many pages are made ready (hashed, drawn, their copies encoded) ahead
+ * of the one being sent, so the browser's work overlaps the network's. The
+ * sending itself stays one at a time: a page takes its place as it lands.
+ */
+const AHEAD = 2;
+
+// The upload's form of the copies the browser made.
+function copiesForm(copies: { page: Blob; thumb: Blob }) {
+  const form = new FormData();
+  form.append('page', copies.page, 'page.webp');
+  form.append('thumb', copies.thumb, 'thumb.webp');
+  return form;
+}
+
 const statusLabels: Record<Exclude<Status, 'failed'>, () => string> = {
   waiting: m.source_photos_waiting,
   uploading: m.source_photos_uploading,
@@ -67,8 +83,9 @@ const isPhoto = (file: File) =>
  * page each name gives (~/lib/photos), which can be corrected. A PDF among
  * them is its pages, in its own order and unnumbered (./pdf-pages.ts).
  * Upload sends them one at a time (src/routes/api/sources/[id]/pages.ts),
- * a PDF's page drawn as a photo when its turn comes, each added after the
- * source's last page as it lands, so its thumbnail shows. A photo (or a
+ * as the copies the browser makes of each (./page-copies.ts; the next few
+ * are made while one is sent), each added after the source's last page as
+ * it lands, so its thumbnail shows. A photo (or a
  * PDF's page) already in the source is skipped, so a folder or a PDF added
  * again after an upload stopped (Stop, or leaving the page) picks up where
  * it was. Closing the tab while uploading asks first.
@@ -176,36 +193,57 @@ export default function PageUpload(props: { sourceId: number }) {
       if (row) Object.assign(row, change);
     });
 
-  // What a row uploads: the photo, or its PDF page drawn as one; and its hash.
-  const photoOf = async (row: Row): Promise<{ body: Blob; hash: string }> => {
-    if (row.file) return { body: row.file, hash: await sha256(await row.file.arrayBuffer()) };
+  // What a row uploads (its copies, or the original) and its hash.
+  const prepare = async (row: Row): Promise<{ body: PageBody; hash: string }> => {
+    if (row.file) {
+      const [body, hash] = await Promise.all([
+        photoBody(row.file),
+        row.file.arrayBuffer().then(sha256),
+      ]);
+      return { body, hash };
+    }
     const pdf = pdfs.get(row.pdf!.key)!;
-    const body = await pdf.render(row.pdf!.page).catch(() => {
+    const page = row.pdf!.page;
+    try {
+      const [body, hash] = await Promise.all([pdf.draw(page).then(canvasBody), pdf.hash(page)]);
+      return { body, hash };
+    } catch {
       throw new PdfPageError();
-    });
-    return { body, hash: await pdf.hash(row.pdf!.page) };
+    }
   };
 
   const upload = async () => {
     stopping = false;
     setRunning(true);
-    for (const row of rows.filter((r) => r.status === 'waiting')) {
+    const queue = rows.filter((r) => r.status === 'waiting');
+    // Each row's preparation, started at most AHEAD rows before its turn.
+    const ready = new Map<number, ReturnType<typeof prepare>>();
+    const readied = (row: Row) => {
+      let prepared = ready.get(row.id);
+      if (!prepared) {
+        prepared = prepare(row);
+        // A failure is told when its row's turn comes.
+        prepared.catch(() => {});
+        ready.set(row.id, prepared);
+      }
+      return prepared;
+    };
+    for (const [at, row] of queue.entries()) {
       if (stopping) break;
+      for (const next of queue.slice(at + 1, at + 1 + AHEAD)) void readied(next);
       update(row.id, { status: 'uploading' });
       let result: PageUploadResult;
       try {
-        const photo = await photoOf(row);
+        const { body, hash } = await readied(row);
         const response = await fetch(
-          pageUploadUrl(props.sourceId, {
-            name: row.name,
-            label: row.label.trim() || null,
-            hash: photo.hash,
-          }),
-          {
-            method: 'POST',
-            body: photo.body,
-            headers: { 'content-type': photo.body.type || 'application/octet-stream' },
-          },
+          pageUploadUrl(props.sourceId, { name: row.name, label: row.label.trim() || null, hash }),
+          'copies' in body
+            ? { method: 'POST', body: copiesForm(body.copies) }
+            : {
+                method: 'POST',
+                body: body.original,
+                headers: { 'content-type': body.original.type || 'application/octet-stream' },
+              },
         );
         result = (await response.json()) as PageUploadResult;
       } catch (error) {
@@ -214,6 +252,7 @@ export default function PageUpload(props: { sourceId: number }) {
           message: error instanceof PdfPageError ? m.source_pdf_unreadable() : m.form_failed(),
         };
       }
+      ready.delete(row.id);
       if (result.status === 'refused') {
         update(row.id, { status: 'failed', message: result.message });
       } else {

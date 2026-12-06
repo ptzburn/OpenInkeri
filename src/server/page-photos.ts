@@ -4,13 +4,17 @@
 // named by the copy's hash (~/lib/photos), and a source_page row with its
 // change_log entry.
 //
-// The copies are made by Cloudflare Images (the IMAGES binding), which turns
-// the photo upright by its EXIF orientation; the Worker never decodes the
-// original. It streams in as the upload's body, straight into the binding,
-// so a 20 MB photo costs the Worker next to no CPU (the Free plan allows
-// 10 ms a request). The thumbnail is made from the copy. The copies' EXIF
-// and XMP (a phone's GPS among them) are taken out here (./webp.ts), since
-// the binding can't be told to drop them.
+// The browser makes the copies where it can (src/components/page-copies.ts)
+// and uploads just them, as a form's `page` and `thumb`: here they are only
+// checked (WebP, no larger than the sizes in ~/lib/photos) and stored, which
+// costs no Cloudflare Images transformation and sends a tenth of the bytes.
+// Otherwise the original comes, and Cloudflare Images (the IMAGES binding)
+// makes them, turning it upright by its EXIF orientation; the Worker never
+// decodes the original. It streams in as the upload's body, straight into
+// the binding, so a 20 MB photo costs the Worker next to no CPU (the Free
+// plan allows 10 ms a request); the thumbnail is made from the copy. Either
+// way the copies' EXIF and XMP (a phone's GPS among them) are taken out here
+// (./webp.ts): the binding can't be told to drop them.
 import 'server-only';
 import { env } from 'cloudflare:workers';
 import { getRequestEvent } from '@solidjs/web';
@@ -18,7 +22,13 @@ import { and, eq, gt, isNull, lt, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 
 import { FIELD_MAX } from '~/lib/field-limits';
-import { PAGE_PHOTO_MAX_BYTES, type PageUploadResult, photoKey } from '~/lib/photos';
+import {
+  PAGE_COPY,
+  PAGE_PHOTO_MAX_BYTES,
+  type PageUploadResult,
+  THUMB_COPY,
+  photoKey,
+} from '~/lib/photos';
 import { m } from '~/paraglide/messages.js';
 import { isAdmin } from '~/server/auth';
 import { db } from '~/server/database';
@@ -27,9 +37,6 @@ import { type Writer, logChange, writing } from '~/server/edits';
 import { line, refuse, requiredLine, rowId } from '~/server/forms';
 import { photos } from '~/server/photos';
 import { webpSize, withoutMetadata } from '~/server/webp';
-
-const PAGE = { size: 2500, quality: 80 };
-const THUMB = { size: 400, quality: 70 };
 
 // What Cloudflare Images answers when a photo can't be read, and when the
 // month's free transformations are used up.
@@ -48,7 +55,8 @@ const upload = v.object({
 
 /**
  * Answers an upload of one page photo of source `id` (POST
- * /api/sources/:id/pages, the photo as the body, ?name= its file name,
+ * /api/sources/:id/pages, the photo as the body, or its two copies as a
+ * multipart form's `page` and `thumb`; ?name= its file name,
  * ?label= its page as the register numbers it, ?hash= its SHA-256): adds it
  * after the source's last page, or finds it there already (by the
  * original's hash, as the script does), with a PageUploadResult. Admins
@@ -83,15 +91,21 @@ export async function answerPageUpload(request: Request, id: string | undefined)
 
   let copy: Uint8Array<ArrayBuffer>;
   let thumb: Uint8Array<ArrayBuffer>;
-  try {
-    copy = await webpCopy(request.body, PAGE);
-    thumb = await webpCopy(new Blob([copy]).stream(), THUMB);
-  } catch (error) {
-    const code = (error as { code?: unknown }).code;
-    if (code === QUOTA) return refused(m.source_photo_quota(), 429);
-    if (NOT_AN_IMAGE.includes(code as number)) return refused(m.source_photo_not_image(), 415);
-    console.error('Making a page photo’s copies failed', error);
-    return refused(m.form_failed(), 500);
+  if (request.headers.get('content-type')?.startsWith('multipart/form-data')) {
+    const made = await madeCopies(request).catch(() => null);
+    if (!made) return refused(m.source_photo_not_image(), 415);
+    ({ copy, thumb } = made);
+  } else {
+    try {
+      copy = await webpCopy(request.body, PAGE_COPY);
+      thumb = await webpCopy(new Blob([copy]).stream(), THUMB_COPY);
+    } catch (error) {
+      const code = (error as { code?: unknown }).code;
+      if (code === QUOTA) return refused(m.source_photo_quota(), 429);
+      if (NOT_AN_IMAGE.includes(code as number)) return refused(m.source_photo_not_image(), 415);
+      console.error('Making a page photo’s copies failed', error);
+      return refused(m.form_failed(), 500);
+    }
   }
   try {
     const position = await addPage(
@@ -108,8 +122,23 @@ export async function answerPageUpload(request: Request, id: string | undefined)
   }
 }
 
+// The copies the browser made, from the upload's form: each a WebP no larger
+// than its size, without metadata; throws on anything else.
+async function madeCopies(request: Request) {
+  const form = await request.formData();
+  const made = async (field: string, { size }: typeof PAGE_COPY) => {
+    const file = form.get(field);
+    if (!(file instanceof File)) throw new Error(`No ${field} in the upload`);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const { width, height } = webpSize(bytes);
+    if (Math.max(width, height) > size) throw new Error(`The ${field} is too large`);
+    return withoutMetadata(bytes);
+  };
+  return { copy: await made('page', PAGE_COPY), thumb: await made('thumb', THUMB_COPY) };
+}
+
 // A WebP copy of `image`, at most `size` px on its long side, without metadata.
-async function webpCopy(image: ReadableStream<Uint8Array>, { size, quality }: typeof PAGE) {
+async function webpCopy(image: ReadableStream<Uint8Array>, { size, quality }: typeof PAGE_COPY) {
   const result = await env.IMAGES.input(image)
     .transform({ width: size, height: size, fit: 'scale-down' })
     .output({ format: 'image/webp', quality });

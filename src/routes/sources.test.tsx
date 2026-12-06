@@ -75,6 +75,21 @@ vi.mock('~/components/pdf-pages', async (original) => ({
   ...(await original<typeof import('~/components/pdf-pages')>()),
   openPdf: (file: File) => pdfs.open(file),
 }));
+// The copies a browser makes of a page (./page-copies.ts): jsdom can't
+// decode or draw images, so a test says whether this "browser" makes them
+// (`made`), or sends the original as one that can't would.
+const { browser } = vi.hoisted(() => ({ browser: { made: false } }));
+vi.mock('~/components/page-copies', () => {
+  const copies = (name: string) => ({
+    page: new Blob([`${name}: page`], { type: 'image/webp' }),
+    thumb: new Blob([`${name}: thumb`], { type: 'image/webp' }),
+  });
+  return {
+    photoBody: async (file: File) =>
+      browser.made ? { copies: copies(file.name) } : { original: file },
+    canvasBody: async () => ({ copies: copies('drawn page') }),
+  };
+});
 // A source with its pages, as a router query, so an upload can revalidate it.
 const { sourcePages } = vi.hoisted(() => ({
   sourcePages: { reads: 0 },
@@ -194,6 +209,7 @@ const field = (name: string) =>
 afterEach(() => {
   cleanup();
   me.current = null;
+  browser.made = false;
   sources.saved = [];
   sources.deleted = [];
   sources.removed = [];
@@ -652,6 +668,36 @@ describe('/sources/:id', () => {
     await waitFor(() => expect(sourcePages.reads).toBeGreaterThan(reads));
   });
 
+  test('a browser that makes the copies sends them, not the photo, under the photo’s hash', async () => {
+    me.current = { isAdmin: true };
+    browser.made = true;
+    renderAt('/sources/1');
+    await screen.findByRole('button', { name: 'Add photos' });
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => Response.json({ status: 'added', position: 1 }));
+    const photo = new File(['1903 s. 7.jpg'], '1903 s. 7.jpg', { type: 'image/jpeg' });
+    fireEvent.change(screen.getByLabelText('Add photos', { selector: 'input' }), {
+      target: { files: [photo] },
+    });
+    const list = await screen.findByRole('region', { name: 'Add photos' });
+    fireEvent.click(within(list).getByRole('button', { name: 'Upload photos (1)' }));
+    await within(list).findByRole('status');
+    const [[url, init]] = fetch.mock.calls as [string, RequestInit][];
+    const query = new URL(url, 'http://localhost').searchParams;
+    expect(query.get('name')).toBe('1903 s. 7.jpg');
+    expect(query.get('label')).toBe('7');
+    // The original's hash, so the photo added again is skipped whichever way it went up.
+    const digest = await crypto.subtle.digest('SHA-256', await photo.arrayBuffer());
+    expect(query.get('hash')).toBe(
+      [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join(''),
+    );
+    const form = init.body as FormData;
+    expect(form).toBeInstanceOf(FormData);
+    expect((form.get('page') as File).type).toBe('image/webp');
+    expect((form.get('thumb') as File).type).toBe('image/webp');
+  });
+
   test('a PDF is its pages, in its order and unnumbered; each is drawn and sent as a photo', async () => {
     me.current = { isAdmin: true };
     renderAt('/sources/1');
@@ -664,7 +710,7 @@ describe('/sources/:id', () => {
       return {
         count: 2,
         hash: async (page: number) => hash(page),
-        render: async (page: number) => new Blob([`page ${page}`], { type: 'image/jpeg' }),
+        draw: async () => document.createElement('canvas'),
         close,
       };
     };
@@ -706,20 +752,21 @@ describe('/sources/:id', () => {
       { scenario: 'page-photos-upload-pdf' },
     );
     expect(artifact).toHaveNoDiagnostics();
-    // Each page drawn as a JPEG and sent like a photo, under the PDF's
-    // name and the page, with the hash that makes a second upload skip it.
+    // Each page drawn and sent as its copies, under the PDF's name and the
+    // page, with the hash that makes a second upload skip it.
     const sent = (fetch.mock.calls as [string, RequestInit][]).map(([url, init]) => {
       const query = new URL(url, 'http://localhost').searchParams;
+      const form = init.body as FormData;
       return {
         name: query.get('name'),
         label: query.get('label'),
         hash: query.get('hash'),
-        type: (init.body as Blob).type,
+        copies: form instanceof FormData ? [...form.keys()] : null,
       };
     });
     expect(sent.slice(1)).toEqual([
-      { name: 'register.pdf, page 1', label: '', hash: hash(1), type: 'image/jpeg' },
-      { name: 'register.pdf, page 2', label: '2об', hash: hash(2), type: 'image/jpeg' },
+      { name: 'register.pdf, page 1', label: '', hash: hash(1), copies: ['page', 'thumb'] },
+      { name: 'register.pdf, page 2', label: '2об', hash: hash(2), copies: ['page', 'thumb'] },
     ]);
     expect(sent[0].name).toBe('1903 s. 1.jpg');
     // Closing the list lets go of the PDF.

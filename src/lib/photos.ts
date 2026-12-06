@@ -15,6 +15,15 @@ export const photoKey = (size: PhotoSize, hash: string) => `${size}/${hash}.webp
 /** The URL a page's photo (`pages`) or its thumbnail (`thumbs`) is served at. */
 export const photoUrl = (size: PhotoSize, hash: string) => `/api/photos/${photoKey(size, hash)}`;
 
+/**
+ * A page's copy and its thumbnail: at most `size` px on the long side, as
+ * WebP at `quality` (0–100). Made in the browser where it can
+ * (src/components/page-copies.ts), else by Cloudflare Images from the
+ * uploaded original (src/server/page-photos.ts).
+ */
+export const PAGE_COPY = { size: 2500, quality: 80 };
+export const THUMB_COPY = { size: 400, quality: 70 };
+
 /** The largest photo the app takes: what Cloudflare Images reads at most. */
 export const PAGE_PHOTO_MAX_BYTES = 20 * 1024 * 1024;
 
