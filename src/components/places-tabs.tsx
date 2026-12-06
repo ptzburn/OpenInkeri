@@ -18,7 +18,7 @@ export default function PlacesTabs(props: { current: 'villages' | 'parishes' }) 
   });
   return (
     <NavTabs label={m.places_tabs_label()} class="w-full">
-      <NavTab href={paths.places.villages()} current={props.current === 'villages'}>
+      <NavTab href={paths()} current={props.current === 'villages'}>
         {m.villages_title()}
         <Show when={totals()}>{(n) => <Badge variant="secondary">{n().localities}</Badge>}</Show>
       </NavTab>

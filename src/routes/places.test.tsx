@@ -217,20 +217,12 @@ vi.mock('~/data/places', async () => {
       places.saved.push(form);
       if (places.failWith) throw places.failWith;
       const q = form.get('returnQ');
-      throw redirect(
-        typeof q === 'string' && q
-          ? `/places/villages?q=${encodeURIComponent(q)}`
-          : '/places/villages',
-      );
+      throw redirect(typeof q === 'string' && q ? `/?q=${encodeURIComponent(q)}` : '/');
     }, 'save-place'),
     deletePlace: formAction(async (form: FormData) => {
       places.deleted.push(form);
       const q = form.get('returnQ');
-      throw redirect(
-        typeof q === 'string' && q
-          ? `/places/villages?q=${encodeURIComponent(q)}`
-          : '/places/villages',
-      );
+      throw redirect(typeof q === 'string' && q ? `/?q=${encodeURIComponent(q)}` : '/');
     }, 'delete-place'),
   };
 });
@@ -258,9 +250,15 @@ afterEach(() => {
   gazetteer.existing = null;
 });
 
-describe('/places/villages', () => {
+describe('/ (the localities over the map)', () => {
+  test('the old address of the list sends here, with its search and parish', async () => {
+    renderAt('/places/villages?q=gorkka&parish=5');
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
+    expect(window.location.search).toBe('?q=gorkka&parish=5');
+  });
+
   test('lists the places by the names shown, with the type, parish and location that tell them apart; a row is picked', async () => {
-    const { container } = renderAt('/places/villages');
+    const { container } = renderAt('/');
     // English leads with the Finnish name, where there is one, and sorts by it.
     await waitFor(() => expect(names(container)).toEqual(['Gorkka', 'Ёлкино', 'Мыза Кикерино']));
     const [gorki, , kikerino] = rows(container);
@@ -285,7 +283,7 @@ describe('/places/villages', () => {
   test('in Russian, only the Russian name is shown', async () => {
     document.cookie = 'PARAGLIDE_LOCALE=ru; path=/';
     try {
-      const { container } = renderAt('/places/villages');
+      const { container } = renderAt('/');
       await waitFor(() => expect(names(container)).toHaveLength(3));
       await waitFor(() => expect(names(container)).toEqual(['Горки', 'Ёлкино', 'Мыза Кикерино']));
       expect(rows(container)[0].textContent).toMatch(/^Горки\s*Губаницы$/);
@@ -296,7 +294,7 @@ describe('/places/villages', () => {
   });
 
   test('searches names and spellings, ё as е, without diagnostics', async () => {
-    const { container } = renderAt('/places/villages');
+    const { container } = renderAt('/');
     await waitFor(() => expect(names(container)).toHaveLength(3));
     // The whole list: nothing to say.
     expect(screen.queryByText(/ of 3$/)).toBeNull();
@@ -323,12 +321,12 @@ describe('/places/villages', () => {
   });
 
   test('says when nothing matches', async () => {
-    renderAt('/places/villages?q=zzz');
+    renderAt('/?q=zzz');
     expect(await screen.findByText('No localities match “zzz”.')).toBeInTheDocument();
   });
 
   test('only admins can add or edit, and see the unlinked spellings', async () => {
-    const { container } = renderAt('/places/villages');
+    const { container } = renderAt('/');
     await waitFor(() => expect(names(container)).toHaveLength(3));
     expect(screen.queryByRole('link', { name: 'Add locality' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Actions' })).toBeNull();
@@ -336,7 +334,7 @@ describe('/places/villages', () => {
     cleanup();
 
     me.current = { isAdmin: true };
-    renderAt(`/places/villages?q=${encodeURIComponent('горк')}`);
+    renderAt(`/?q=${encodeURIComponent('горк')}`);
     expect(await screen.findByRole('link', { name: 'Add locality' })).toHaveAttribute(
       'href',
       `/places/villages/new?q=${encodeURIComponent('горк')}`,
@@ -385,7 +383,7 @@ const pickMenuItem = (menu: HTMLElement, name: string) =>
 describe("a list row's menu", () => {
   test('admins edit or delete a locality from its row; the delete returns to the list as it was', async () => {
     me.current = { isAdmin: true };
-    const { container } = renderAt(`/places/villages?q=${encodeURIComponent('горк')}`);
+    const { container } = renderAt(`/?q=${encodeURIComponent('горк')}`);
     await waitFor(() => expect(names(container)).toEqual(['Gorkka']));
     const row = rows(container)[0] as HTMLElement;
     const menu = await openRowMenu(row);
@@ -436,7 +434,7 @@ describe("a list row's menu", () => {
   });
 
   test('readers get no menu', async () => {
-    const { container } = renderAt('/places/villages');
+    const { container } = renderAt('/');
     await waitFor(() => expect(names(container)).toHaveLength(3));
     expect(screen.queryByRole('button', { name: 'Actions' })).toBeNull();
   });
@@ -445,7 +443,7 @@ describe("a list row's menu", () => {
 describe('editing a village', () => {
   async function openGorki() {
     me.current = { isAdmin: true };
-    renderAt(`/places/villages?q=${encodeURIComponent('горк')}`);
+    renderAt(`/?q=${encodeURIComponent('горк')}`);
     follow(await editItem('Edit locality'));
     await screen.findByRole('combobox', { name: 'Find the locality' });
     await waitFor(() => expect(field('nameRu')).toHaveValue('Горки'));
@@ -526,7 +524,7 @@ describe('editing a village', () => {
     flush();
     fireEvent.submit(form);
 
-    await waitFor(() => expect(window.location.pathname).toBe('/places/villages'));
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
     expect(window.location.search).toBe(`?q=${encodeURIComponent('горк')}`);
     const [saved] = places.saved;
     expect(saved.get('id')).toBe('1');
@@ -572,7 +570,7 @@ describe('editing a village', () => {
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete locality' }),
     );
 
-    await waitFor(() => expect(window.location.pathname).toBe('/places/villages'));
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
     expect(window.location.search).toBe(`?q=${encodeURIComponent('горк')}`);
     const [deleted] = places.deleted;
     expect(deleted.get('id')).toBe('1');
@@ -593,7 +591,7 @@ describe('editing a village', () => {
 
   test('a new village starts empty and sends no id', async () => {
     me.current = { isAdmin: true };
-    renderAt('/places/villages');
+    renderAt('/');
     fireEvent.click(await screen.findByRole('link', { name: 'Add locality' }));
     await screen.findByRole('combobox', { name: 'Find the locality' });
     await waitFor(() => expect(field('nameRu')).toHaveValue(''));
@@ -603,7 +601,7 @@ describe('editing a village', () => {
     fireEvent.input(field('nameRu'), { target: { value: 'Серебетта' } });
     fireEvent.submit(document.querySelector('main form') as HTMLFormElement);
 
-    await waitFor(() => expect(window.location.pathname).toBe('/places/villages'));
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
     expect(places.saved[0].get('id')).toBe('');
     expect(places.saved[0].get('nameRu')).toBe('Серебетта');
     // No Finnish name, so English shows the Russian one.
@@ -760,10 +758,7 @@ describe('/places/parishes', () => {
     // Narrowed to the parish: the rows don't repeat it.
     expect(rows(container)[0].textContent).toMatch(/^Gorkka\s*Горки$/);
     expect(screen.getByText('Parish: Hevaa')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Show all parishes' })).toHaveAttribute(
-      'href',
-      '/places/villages',
-    );
+    expect(screen.getByRole('link', { name: 'Show all parishes' })).toHaveAttribute('href', '/');
     // The search form keeps the filter.
     expect(container.querySelector('input[type=hidden][name=parish]')).toHaveValue('5');
   });
@@ -965,7 +960,7 @@ describe('/places/parishes', () => {
     parishes.uses = { villages: 160, sources: 4 };
     renderAt('/places/parishes/5/edit');
     const link = await screen.findByRole('link', { name: /160 localities/ });
-    expect(link).toHaveAttribute('href', '/places/villages?parish=5');
+    expect(link).toHaveAttribute('href', '/?parish=5');
     expect(screen.getByText('4 sources')).toBeInTheDocument();
   });
 
@@ -1109,7 +1104,7 @@ describe('/places/parishes', () => {
 
   test('a new village from a filtered list starts in that parish', async () => {
     me.current = { isAdmin: true };
-    renderAt('/places/villages?parish=5');
+    renderAt('/?parish=5');
     fireEvent.click(await screen.findByRole('link', { name: 'Add locality' }));
     await screen.findByRole('combobox', { name: 'Find the locality' });
     await waitFor(() => expect(field('parishId')).toHaveValue('5'));
@@ -1143,7 +1138,7 @@ describe('/places/parishes', () => {
     ).toBeNull();
     fireEvent.submit(document.querySelector('main form') as HTMLFormElement);
 
-    await waitFor(() => expect(window.location.pathname).toBe('/places/villages'));
+    await waitFor(() => expect(window.location.pathname).toBe('/'));
     const [saved] = places.saved;
     expect(saved.get('nameRu')).toBe('Серебетта');
     expect(saved.get('parishText')).toBe('Туутари');
@@ -1211,7 +1206,7 @@ describe('reactivity', () => {
   });
 
   test('switching tabs', async () => {
-    const { container } = renderAt('/places/villages');
+    const { container } = renderAt('/');
     await waitFor(() => expect(names(container)).toHaveLength(3));
     await capture('places-tabs', async () => {
       fireEvent.click(screen.getByRole('link', { name: 'Parishes 2' }));
@@ -1230,7 +1225,7 @@ describe('reactivity', () => {
     await waitFor(() => expect(field('nameFi')).toHaveValue('Hevaa'));
     cleanup();
 
-    const { container } = renderAt('/places/villages');
+    const { container } = renderAt('/');
     await waitFor(() => expect(names(container)).toHaveLength(3));
     const editVillage = await editItem('Edit locality');
     await capture('village-edit-open', async () => {

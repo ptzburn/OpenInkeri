@@ -22,6 +22,7 @@ export default function MapForm(props: {
   /** The form's id, which the footer's buttons submit. */
   form: string;
   hint: string;
+  legend?: string;
   /** What the search finds, when not "Find the locality". */
   searchLabel?: string;
   onFound: (hit: GazetteerHit) => void;
@@ -34,6 +35,7 @@ export default function MapForm(props: {
       title={props.title}
       sheet={props.sheet}
       hint={props.hint}
+      legend={props.legend}
       top={(topClass) => (
         <PlaceSearch
           onPick={(hit) => props.onFound(hit)}

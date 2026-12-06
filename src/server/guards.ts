@@ -15,6 +15,12 @@ export function signedIn() {
   return user;
 }
 
+/** Whether the request is an admin's, for a read open to all that tells admins more. */
+export function byAdmin(): boolean {
+  const user = getRequestEvent()?.locals.user;
+  return !!user && isAdmin(user);
+}
+
 /** The signed-in admin, or a redirect: to sign-in when signed out, else home. */
 export function adminOnly() {
   const user = signedIn();

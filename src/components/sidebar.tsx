@@ -3,7 +3,6 @@ import type { JSX } from '@solidjs/web';
 import { Loading, Show, createMemo } from 'solid-js';
 import Archive from '~icons/ri/archive-line';
 import Map from '~icons/ri/map-2-line';
-import MapPin from '~icons/ri/map-pin-2-line';
 import Book from '~icons/ri/book-open-line';
 import Team from '~icons/ri/team-line';
 import Group from '~icons/ri/group-line';
@@ -42,6 +41,7 @@ import { paths } from '~/router';
  */
 export default function AppSidebar() {
   const user = createMemo(() => getCurrentUser(), { name: 'sidebar-user' });
+  const atHome = useMatch(() => '/');
   const inPlaces = useMatch(() => '/places/*');
   const sidebar = useSidebar();
   const fold = () => (sidebar.open() ? m.sidebar_collapse() : m.sidebar_expand());
@@ -51,7 +51,13 @@ export default function AppSidebar() {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <SidebarMenuButton as="a" href={paths()} size="lg">
+            {/* Never lit: the router marks it on the home page, as Home. */}
+            <SidebarMenuButton
+              as="a"
+              href={paths()}
+              size="lg"
+              class="data-active:bg-transparent data-active:hover:bg-sidebar-accent"
+            >
               {/* The mark is a full square itself: as big as the button lets an icon be. */}
               <Logo class="size-8! shrink-0" />
               <span class="truncate font-semibold">{env.VITE_APP_NAME}</span>
@@ -68,21 +74,20 @@ export default function AppSidebar() {
           <SidebarGroupLabel>{m.sidebar_nav_label()}</SidebarGroupLabel>
           <nav id="app-nav" aria-label={m.sidebar_nav_label()}>
             <SidebarMenu>
-              <NavLink href={paths()} label={m.sidebar_home()} icon={<Map />} />
+              {/* Home is the map: the page itself, and lit on the places
+                  pages over it too (the router lights Home on itself
+                  alone). */}
+              <NavLink
+                href={paths()}
+                label={m.sidebar_home()}
+                icon={<Map />}
+                current={atHome() ? 'page' : inPlaces() ? 'true' : undefined}
+              />
               <Loading>
                 <Show when={user()}>
                   <NavLink href={paths.records()} label={m.records_title()} icon={<Book />} />
                   <NavLink href={paths.people()} label={m.people_title()} icon={<Group />} />
                   <NavLink href={paths.sources()} label={m.sources_title()} icon={<Archive />} />
-                  {/* Opens the villages tab, and stays lit on the parishes
-                      tab and the edit pages too (the router lights a link on
-                      its own page and the pages under it only). */}
-                  <NavLink
-                    href={paths.places.villages()}
-                    label={m.places_title()}
-                    icon={<MapPin />}
-                    section={!!inPlaces()}
-                  />
                 </Show>
                 <Show when={user()?.isAdmin}>
                   <NavLink href={paths.users()} label={m.users_title()} icon={<Team />} />
@@ -102,18 +107,24 @@ export default function AppSidebar() {
 
 /**
  * A link of the sidebar's navigation, its name a tooltip when folded. The
- * router marks it data-active on its page and the pages under it (Home only
- * on itself), which lights it; `section` says the page is in its section
- * (aria-current="true", which the router leaves alone), and lights it too.
+ * router marks it data-active (and aria-current) on its page and the pages
+ * under it, which lights it. With `current`, the link says itself whether it
+ * is the page ('page') or the page is in its section ('true'), which lights
+ * it too; the router leaves an aria-current it didn't write alone.
  */
-function NavLink(props: { href: string; label: string; icon: JSX.Element; section?: boolean }) {
+function NavLink(props: {
+  href: string;
+  label: string;
+  icon: JSX.Element;
+  current?: 'page' | 'true';
+}) {
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
         as="a"
         href={props.href}
         tooltip={props.label}
-        aria-current={props.section ? 'true' : undefined}
+        aria-current={props.current}
         class="aria-[current=true]:bg-sidebar-accent aria-[current=true]:font-medium aria-[current=true]:text-sidebar-accent-foreground"
       >
         {props.icon}

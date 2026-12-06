@@ -1,6 +1,6 @@
 // The villages pages' data: server functions ('use server') behind router
-// queries, like ./records.ts. The list is for signed-in users; creating and
-// editing places is for admins.
+// queries, like ./records.ts. The list and the map's markers are for anyone
+// (the map is the home page); creating and editing places is for admins.
 //
 // A save writes the place, its spellings, a change_log entry and the
 // records it touches in one D1 batch. Records it touches:
@@ -62,7 +62,7 @@ import {
   text,
   version,
 } from '~/server/forms';
-import { adminOnly, signedIn } from '~/server/guards';
+import { adminOnly, byAdmin } from '~/server/guards';
 import {
   type Created,
   createFlag,
@@ -126,10 +126,14 @@ export interface PlaceOption {
   spellings: string[];
 }
 
-/** Every place, by Russian name, with its spellings and how many records link to it. */
+/**
+ * Every place, by Russian name, with its spellings and how many records link
+ * to it, for anyone: the map is the home page. The places as records write
+ * them but link to no locality, for admins to link, are an admin's only.
+ */
 export const getPlaces = query(async (): Promise<PlaceListData> => {
   'use server';
-  signedIn();
+  const admin = byAdmin();
   const [places, linked, unlinked] = await Promise.all([
     db.query.place.findMany({
       columns: {
@@ -153,11 +157,13 @@ export const getPlaces = query(async (): Promise<PlaceListData> => {
       .from(record)
       .where(isNotNull(record.placeId))
       .groupBy(record.placeId),
-    db
-      .select({ text: record.placeText, records: count() })
-      .from(record)
-      .where(and(isNull(record.placeId), isNotNull(record.placeText)))
-      .groupBy(record.placeText),
+    admin
+      ? db
+          .select({ text: record.placeText, records: count() })
+          .from(record)
+          .where(and(isNull(record.placeId), isNotNull(record.placeText)))
+          .groupBy(record.placeText)
+      : ([] as { text: string | null; records: number }[]),
   ]);
   const counts = new Map(linked.map((row) => [row.placeId, row.records]));
   return {
@@ -175,10 +181,9 @@ export const getPlaces = query(async (): Promise<PlaceListData> => {
   };
 }, 'places');
 
-/** How many localities and parishes there are: the places tabs' totals. */
+/** How many localities and parishes there are: the places tabs' totals. For anyone. */
 export const getPlaceTotals = query(async (): Promise<{ localities: number; parishes: number }> => {
   'use server';
-  signedIn();
   const [[localities], [parishes]] = await Promise.all([
     db.select({ n: count() }).from(place),
     db.select({ n: count() }).from(parish),
@@ -268,11 +273,10 @@ export interface PlaceMarker {
 /**
  * Every place with coordinates, and which of them are parish churches: the
  * maps show them, the places lists' and the forms' (around the one being
- * edited). For signed-in readers, as the villages list (getPlaces) is.
+ * edited). For anyone, as the localities list (getPlaces) is.
  */
 export const getPlaceMarkers = query(async (): Promise<PlaceMarker[]> => {
   'use server';
-  signedIn();
   const [places, parishes] = await Promise.all([
     db.query.place.findMany({
       columns: {
@@ -337,9 +341,9 @@ const returnTo = {
   returnParish: listParam(v.pipe(v.string(), v.regex(/^[1-9]\d{0,8}$/))),
 };
 
-/** The villages list as the form came from it. */
+/** The localities list (the home page's map) as the form came from it. */
 const backToList = (input: { returnQ?: string; returnParish?: string }) =>
-  paths.places.villages({
+  paths({
     q: input.returnQ || undefined,
     parish: input.returnParish || undefined,
   });

@@ -58,16 +58,15 @@ describe('<Sidebar />', () => {
     expect(artifact).toHaveNoDiagnostics();
   });
 
-  test('Places stays active on both tabs and the edit pages', async () => {
-    for (const url of ['/places/villages', '/places/parishes', '/places/villages/1/edit']) {
+  test('Home, the map, stays active on its places pages', async () => {
+    for (const url of ['/places/parishes', '/places/villages/1/edit']) {
       renderAt(url);
-      const places = await link('Places');
-      expect(places).toHaveAttribute('href', '/places/villages');
-      await waitFor(() => expect(places).toHaveAttribute('aria-current', 'true'));
+      await waitFor(async () => expect(await link('Home')).toHaveAttribute('aria-current', 'true'));
       cleanup();
     }
     renderAt('/records');
-    expect(await link('Places')).not.toHaveAttribute('aria-current');
+    expect(await link('Home')).not.toHaveAttribute('aria-current');
+    expect(screen.queryByRole('link', { name: 'Places' })).toBeNull();
   });
 
   test('Users stays active on a user page, and Home does not', async () => {

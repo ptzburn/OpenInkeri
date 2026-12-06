@@ -1,6 +1,6 @@
 // The parishes pages' data: server functions ('use server') behind router
-// queries, like ./places.ts. The list is for signed-in users; creating and
-// editing parishes is for admins. A save writes the parish and a change_log
+// queries, like ./places.ts. The list is for anyone (it is a tab of the
+// home page's map); creating and editing parishes is for admins. A save writes the parish and a change_log
 // entry in one D1 batch.
 import { formAction, query } from '@solidjs/router';
 import { redirect } from '@solidjs/web';
@@ -34,7 +34,7 @@ import {
   text,
   version,
 } from '~/server/forms';
-import { adminOnly, signedIn } from '~/server/guards';
+import { adminOnly } from '~/server/guards';
 import {
   type Created,
   createFlag,
@@ -80,10 +80,9 @@ export interface ParishEditData {
   sources: number;
 }
 
-/** Every parish, by Russian name, with how many places and registers belong to it. */
+/** Every parish, by Russian name, with how many places and registers belong to it. For anyone. */
 export const getParishes = query(async (): Promise<ParishRow[]> => {
   'use server';
-  signedIn();
   const [parishes, places, sources] = await Promise.all([
     db.query.parish.findMany({
       columns: { id: true, version: true, nameRu: true, nameFi: true, note: true },

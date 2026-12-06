@@ -227,7 +227,8 @@ export default function ParishEditForm(props: {
             title={props.title}
             sheet={m.parish_edit_sheet()}
             form="parish-form"
-            hint={`${m.parish_edit_map_hint()} ${m.parish_edit_map_legend()}`}
+            hint={m.parish_edit_map_hint()}
+            legend={m.parish_edit_map_legend()}
             searchLabel={m.parish_edit_search()}
             onFound={found}
             error={error()}
@@ -319,12 +320,7 @@ export default function ParishEditForm(props: {
                 <ul class="flex flex-col gap-1">
                   <Show when={p.villages}>
                     <li>
-                      <Item
-                        as="a"
-                        href={paths.places.villages({ parish: String(p.id) })}
-                        variant="muted"
-                        size="sm"
-                      >
+                      <Item as="a" href={paths({ parish: String(p.id) })} variant="muted" size="sm">
                         <ItemContent>
                           <ItemTitle>{m.parish_delete_villages({ count: p.villages })}</ItemTitle>
                         </ItemContent>
