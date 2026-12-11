@@ -316,6 +316,8 @@
   "records_add": "Lisää merkintä",
   "records_source": "Lähde: {title}",
   "records_source_clear": "Kaikki lähteet",
+  "records_place": "Paikkakunta: {name}",
+  "records_place_clear": "Kaikki paikkakunnat",
   "record_new_title": "Uusi merkintä",
   "record_edit_source": "Lähde",
   "record_edit_page": "Sivu",
@@ -594,6 +596,23 @@
     }
   ],
   "places_row_actions": "Toiminnot",
+  "map_zoom_in": "Lähennä",
+  "map_zoom_out": "Loitonna",
+  "places_card_records": "Merkinnät",
+  "places_card_location": "Sijainti",
+  "places_show_records": "Näytä merkinnät",
+  "places_card_close": "Sulje",
+  "places_row_parish": "Seurakunta: {parish}",
+  "places_records": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} merkintä",
+        "countPlural=*": "{count} merkintää"
+      }
+    }
+  ],
   "form_list_add": "Lisää",
   "form_list_remove": "Poista ”{value}”",
   "form_list_repeated": "”{value}” on jo listalla.",

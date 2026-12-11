@@ -1,6 +1,6 @@
 import { useSearchParams } from '@solidjs/router';
 import { defineFileRoute } from '@solidjs/router/fs';
-import { For, Show, createMemo, createSignal } from 'solid-js';
+import { For, Show, createMemo, createProjection, createSignal } from 'solid-js';
 import ChevronIcon from '~icons/ri/arrow-down-s-line';
 import CloseIcon from '~icons/ri/close-line';
 
@@ -11,10 +11,13 @@ import MapPanel from '~/components/map-panel';
 import SearchBox from '~/components/search-box';
 import { coordinateStatusLabels, placeKindLabels } from '~/components/labels';
 import {
+  MapCard,
+  MapCardFacts,
   MapListFoot,
   MapListHead,
   MapListRow,
   type RowActions,
+  RowLink,
   RowNames,
   scrollToRow,
   usePlacesMap,
@@ -57,11 +60,22 @@ const matches = (place: PlaceRow, folded: string) =>
     (name) => !!name && foldForSearch(name).includes(folded),
   );
 
+// The records list narrowed to a locality.
+const recordsOf = (place: PlaceRow) => paths.records({ place: String(place.id) });
+
+// A locality's parish, as its row and its card say it.
+const parishLine = (place: PlaceRow) => {
+  const parish = localName(place.parish);
+  return parish ? m.places_row_parish({ parish }) : null;
+};
+
 /**
  * The localities: the map is the page, the list its panel (MapPanel). A row
- * picked flies the map to its locality; a dot clicked picks its row, and a
- * row pointed at names its dot. The search narrows the dots too and frames
- * them; the parish filter draws its parish plain and the others faint.
+ * picked flies the map to its locality and shows what it is in a card over
+ * its dot (MapCard: on a phone the row itself has its link to the records);
+ * a dot clicked picks its row, and a row pointed at names its dot. The
+ * search narrows the dots too and frames them; the parish filter draws its
+ * parish plain and the others faint.
  */
 export default function Villages() {
   const [search, setSearch] = useSearchParams(paths);
@@ -108,6 +122,25 @@ export default function Villages() {
   const canEdit = useCanEdit('villages-me');
   const [selected, setSelected] = createSignal<number | null>(null, { name: 'villages-selected' });
   const [pointed, setPointed] = createSignal<number | null>(null, { name: 'villages-pointed' });
+  // Which row is picked, by id: each row reads its own key, so a pick
+  // re-runs the two rows it changes rather than every row.
+  const isSelected = createProjection<Record<number, true>>(
+    (draft) => {
+      const id = selected();
+      for (const key of Object.keys(draft)) if (Number(key) !== id) delete draft[Number(key)];
+      if (id !== null) draft[id] = true;
+    },
+    {},
+    { name: 'villages-is-selected' },
+  );
+  // The locality picked, for its card.
+  const picked = createMemo(
+    () => {
+      const id = selected();
+      return id === null ? undefined : list()?.places.find((p) => p.id === id);
+    },
+    { name: 'villages-picked' },
+  );
   let rows: HTMLUListElement | undefined;
   // The locality an admin asked to delete, which the one dialog confirms.
   const [deleting, setDeleting] = createSignal<PlaceRow | null>(null, {
@@ -134,6 +167,34 @@ export default function Villages() {
     get pointed() {
       return pointed();
     },
+    detail: () => (
+      <Show when={picked()}>
+        {(place) => (
+          <MapCard
+            names={namesOf(place())}
+            description={[placeKindLabels[place().kind](), parishLine(place())]
+              .filter(Boolean)
+              .join(' · ')}
+            action={
+              place().records
+                ? { href: recordsOf(place()), label: m.places_show_records() }
+                : undefined
+            }
+            onClose={() => setSelected(null)}
+          >
+            <MapCardFacts
+              facts={[
+                { label: m.places_card_records(), value: String(place().records) },
+                {
+                  label: m.places_card_location(),
+                  value: coordinateStatusLabels[place().coordinateStatus](),
+                },
+              ]}
+            />
+          </MapCard>
+        )}
+      </Show>
+    ),
     onSelect: (marker) => {
       setSelected(marker.id);
       scrollToRow(rows, marker.id);
@@ -206,7 +267,7 @@ export default function Villages() {
                   place={place()}
                   search={folded()}
                   showParish={!parishId()}
-                  selected={selected() === place().id}
+                  selected={!!isSelected[place().id]}
                   onSelect={() => setSelected(place().id)}
                   onPoint={(on) => setPointed(on ? place().id : null)}
                   actions={
@@ -280,10 +341,12 @@ export default function Villages() {
 }
 
 /**
- * A locality in the list, on one line where it fits: its names, its type
- * when it isn't a village, a mark when the map can't show it, and its
- * parish unless the list is narrowed to one. A search that found it only by
- * a spelling of it (`search`, folded) shows that spelling under it.
+ * A locality in the list: its names, then its parish (unless the list is
+ * narrowed to one) and how many records it has; at its end its type when it
+ * isn't a village and a mark when the map can't show it. A search that found
+ * it only by a spelling of it (`search`, folded) shows that spelling too.
+ * Picked, with records, it links to them: on a phone, or from lg up when the
+ * map has no card for it (not located).
  */
 function PlaceListRow(props: {
   place: PlaceRow;
@@ -310,26 +373,40 @@ function PlaceListRow(props: {
       onSelect={props.onSelect}
       onPoint={props.onPoint}
       actions={props.actions}
+      description={
+        <>
+          {[
+            props.showParish ? parishLine(props.place) : null,
+            m.places_records({ count: props.place.records }),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+          <Show when={matched()}>
+            {(spelling) => (
+              <span class="block">{m.villages_also_written({ spelling: spelling() })}</span>
+            )}
+          </Show>
+        </>
+      }
+      badges={
+        <>
+          <Show when={props.place.kind !== 'village'}>
+            <Badge variant="secondary">{placeKindLabels[props.place.kind]()}</Badge>
+          </Show>
+          {/* Not on the map: picking it moves nothing there. */}
+          <Show when={!located()}>
+            <Badge variant="outline">{coordinateStatusLabels.unknown()}</Badge>
+          </Show>
+        </>
+      }
+      more={
+        props.selected && props.place.records ? (
+          <RowLink href={recordsOf(props.place)}>{m.places_show_records()}</RowLink>
+        ) : undefined
+      }
+      moreBelowLg={located()}
     >
-      <RowNames names={namesOf(props.place)}>
-        <Show when={props.place.kind !== 'village'}>
-          <Badge variant="secondary">{placeKindLabels[props.place.kind]()}</Badge>
-        </Show>
-        {/* Not on the map: picking it moves nothing there. */}
-        <Show when={!located()}>
-          <Badge variant="outline">{coordinateStatusLabels.unknown()}</Badge>
-        </Show>
-        <Show when={props.showParish && localName(props.place.parish)}>
-          {(parish) => <span class="text-xs text-muted-foreground">{parish()}</span>}
-        </Show>
-      </RowNames>
-      <Show when={matched()}>
-        {(spelling) => (
-          <span class="text-xs text-muted-foreground">
-            {m.villages_also_written({ spelling: spelling() })}
-          </span>
-        )}
-      </Show>
+      <RowNames names={namesOf(props.place)} />
     </MapListRow>
   );
 }

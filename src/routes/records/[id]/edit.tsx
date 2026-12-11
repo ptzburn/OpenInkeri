@@ -21,7 +21,7 @@ const crumbs: Crumbs = ({ query }) => recordCrumbs(listPlaceOf(query), m.record_
 
 export const route = defineFileRoute('/records/:id/edit', {
   info: { crumbs },
-  search: stringParams('kind', 'q', 'page', 'source'),
+  search: stringParams('kind', 'q', 'page', 'source', 'place'),
   preload: ({ params }) => {
     const id = idParam(params.id);
     if (id) {

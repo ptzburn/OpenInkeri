@@ -1,7 +1,6 @@
 import { useSearchParams } from '@solidjs/router';
 import { defineFileRoute } from '@solidjs/router/fs';
 import { For, Show, createMemo, createSignal } from 'solid-js';
-import ArrowIcon from '~icons/ri/arrow-right-s-line';
 
 import type { QueryData } from '~/lib/query-data';
 import { byLocalName, localName, namesOf, parishInUse } from '~/lib/format';
@@ -14,6 +13,7 @@ import {
   MapListHead,
   MapListRow,
   type RowActions,
+  RowLink,
   RowNames,
   parishMarkers,
   scrollToRow,
@@ -231,35 +231,33 @@ function ParishListRow(props: {
       onSelect={props.onSelect}
       onPoint={props.onPoint}
       actions={props.actions}
+      description={
+        <>
+          {m.parish_delete_villages({ count: props.parish.villages })}
+          <Show when={!props.onMap}>
+            {' · '}
+            {m.parishes_not_on_map()}
+          </Show>
+          <Show when={props.parish.note}>
+            {(note) => (
+              <span class="block truncate" title={note()}>
+                {note()}
+              </span>
+            )}
+          </Show>
+        </>
+      }
       // Picked, with localities: the way to the list of them, the ones the
       // map can't show among them.
       more={
         props.selected && props.parish.villages ? (
-          <a
-            href={villagesOf(props.parish)}
-            class="inline-flex items-center gap-0.5 rounded-sm text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
-          >
+          <RowLink href={villagesOf(props.parish)}>
             {m.parishes_show_localities({ count: props.parish.villages })}
-            <ArrowIcon class="size-4" aria-hidden="true" />
-          </a>
+          </RowLink>
         ) : undefined
       }
     >
       <RowNames names={namesOf(props.parish)} />
-      <span class="text-xs text-muted-foreground">
-        {m.parish_delete_villages({ count: props.parish.villages })}
-        <Show when={!props.onMap}>
-          {' · '}
-          {m.parishes_not_on_map()}
-        </Show>
-      </span>
-      <Show when={props.parish.note}>
-        {(note) => (
-          <span class="w-full truncate text-xs text-muted-foreground" title={note()}>
-            {note()}
-          </span>
-        )}
-      </Show>
     </MapListRow>
   );
 }

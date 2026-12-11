@@ -64,7 +64,7 @@ const crumbs: Crumbs = async ({ params, query }) => {
 
 export const route = defineFileRoute('/records/:id/', {
   info: { crumbs },
-  search: stringParams('kind', 'q', 'page', 'source'),
+  search: stringParams('kind', 'q', 'page', 'source', 'place'),
   preload: ({ params }) => {
     const id = idParam(params.id);
     if (id) void getRecord(id);

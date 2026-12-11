@@ -138,8 +138,15 @@ const { getRecords } = vi.hoisted(() => {
   } as Record<string, (typeof baptisms)[number][]>;
   const counts = { baptisms: 120, marriages: 1, deaths: 2, households: 1, taxpayers: 0 };
   // Source 1 is the baptism register; the made-up entries are all in it.
+  // Locality 7 is Горки, which narrows nothing here.
   const getRecords = vi.fn(
-    async (kind: string, search: string, page: number, sourceId: number | null) => {
+    async (
+      kind: string,
+      search: string,
+      page: number,
+      sourceId: number | null,
+      placeId: number | null = null,
+    ) => {
       const found = (entries[kind] ?? []).filter(
         (e) =>
           kind !== 'baptisms' ||
@@ -150,7 +157,8 @@ const { getRecords } = vi.hoisted(() => {
       const records = found.slice((current - 1) * size, current * size).map((e) => ({ ...e }));
       const source =
         sourceId === 1 && kind === 'baptisms' ? { id: 1, title: 'Губаницы: крещения' } : null;
-      return { kind, source, counts, total: found.length, page: current, pages, records };
+      const place = placeId === 7 ? { id: 7, names: { ru: 'Горки', fi: 'Gorkka' } } : null;
+      return { kind, source, place, counts, total: found.length, page: current, pages, records };
     },
   );
   return { getRecords };
@@ -568,6 +576,7 @@ vi.mock('~/data/records', async () => {
         ['returnQ', 'q'],
         ['returnPage', 'page'],
         ['returnSource', 'source'],
+        ['returnPlace', 'place'],
       ] as const) {
         const value = form.get(field);
         if (typeof value === 'string' && value) back.set(key, value);
@@ -601,7 +610,7 @@ describe('/records', () => {
   test('shows the first page, with the dates and names of each entry', async () => {
     const { container } = renderAt('/records');
     await waitFor(() => expect(childNames(container)).toHaveLength(50));
-    expect(getRecords).toHaveBeenLastCalledWith('baptisms', '', 1, null);
+    expect(getRecords).toHaveBeenLastCalledWith('baptisms', '', 1, null, null);
     expect(screen.getByText('Page 1 of 3')).toBeInTheDocument();
     const first = container.querySelector<HTMLElement>('tbody tr')!;
     expect(first).toHaveTextContent('03.1895'); // born, month only
@@ -638,7 +647,7 @@ describe('/records', () => {
       { scenario: 'records-search' },
     );
     expect(artifact).toHaveNoDiagnostics();
-    expect(getRecords).toHaveBeenLastCalledWith('baptisms', 'мария', 1, null);
+    expect(getRecords).toHaveBeenLastCalledWith('baptisms', 'мария', 1, null, null);
     expect(window.location.search).toBe(`?q=${encodeURIComponent('мария')}`);
     // One page of results: no pagination.
     expect(screen.queryByRole('navigation', { name: 'Pages' })).toBeNull();
@@ -655,7 +664,7 @@ describe('/records', () => {
 
     fireEvent.click(screen.getByRole('link', { name: /Taxpayers/ }));
     expect(await screen.findByText('There are no records of this type yet.')).toBeInTheDocument();
-    expect(getRecords).toHaveBeenLastCalledWith('taxpayers', 'ребёнок', 1, null);
+    expect(getRecords).toHaveBeenLastCalledWith('taxpayers', 'ребёнок', 1, null, null);
     expect(screen.getByRole('link', { name: /Taxpayers/ })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: /Baptisms/ })).not.toHaveAttribute('aria-current');
     expect(within(tabs).getAllByRole('link')).toHaveLength(5);
@@ -717,14 +726,14 @@ describe('/records', () => {
   test('an unknown ?kind= shows baptisms', async () => {
     const { container } = renderAt('/records?kind=nonsense');
     await waitFor(() => expect(childNames(container)).toHaveLength(50));
-    expect(getRecords).toHaveBeenLastCalledWith('baptisms', '', 1, null);
+    expect(getRecords).toHaveBeenLastCalledWith('baptisms', '', 1, null, null);
   });
 
   test('?source= narrows the list to one source, and All sources widens it again', async () => {
     me.current = { isAdmin: true };
     renderAt('/records?source=1');
     expect(await screen.findByText('Source: Губаницы: крещения')).toBeInTheDocument();
-    expect(getRecords).toHaveBeenLastCalledWith('baptisms', '', 1, 1);
+    expect(getRecords).toHaveBeenLastCalledWith('baptisms', '', 1, 1, null);
     expect(screen.getByRole('link', { name: 'All sources' })).toHaveAttribute('href', '/records');
     // Editing keeps the source, to come back to it.
     expect(screen.getAllByRole('link', { name: 'Edit record' })[0]).toHaveAttribute(
@@ -739,6 +748,31 @@ describe('/records', () => {
     expect(screen.getByRole('link', { name: /^Deaths/ })).toHaveAttribute(
       'href',
       '/records?kind=deaths',
+    );
+  });
+
+  test('?place= narrows the list to one locality (the map links there), and All localities widens it again', async () => {
+    me.current = { isAdmin: true };
+    renderAt('/records?place=7');
+    expect(await screen.findByText('Locality: Gorkka')).toBeInTheDocument();
+    expect(getRecords).toHaveBeenLastCalledWith('baptisms', '', 1, null, 7);
+    expect(screen.getByRole('link', { name: 'All localities' })).toHaveAttribute(
+      'href',
+      '/records',
+    );
+    // Editing keeps the locality, to come back to it; so do the next page
+    // and the other kinds' tabs.
+    expect(screen.getAllByRole('link', { name: 'Edit record' })[0]).toHaveAttribute(
+      'href',
+      expect.stringMatching(/\/edit\?place=7$/),
+    );
+    expect(screen.getByRole('link', { name: 'Next' })).toHaveAttribute(
+      'href',
+      '/records?page=2&place=7',
+    );
+    expect(screen.getByRole('link', { name: /^Deaths/ })).toHaveAttribute(
+      'href',
+      '/records?kind=deaths&place=7',
     );
   });
 
@@ -1162,6 +1196,15 @@ describe('editing a baptism', () => {
     expect(saved.get('date')).toBe('12.03.1895');
     expect(saved.get('location')).toBe('church');
     expect(saved.get('returnQ')).toBe('мария');
+  });
+
+  test("a record opened from a locality's list returns to it after saving", async () => {
+    me.current = { isAdmin: true };
+    renderAt('/records/2/edit?place=7');
+    await waitFor(() => expect(field('returnPlace')).toHaveValue('7'));
+    fireEvent.submit(field('returnPlace').closest('form')!);
+    await waitFor(() => expect(window.location.pathname).toBe('/records'));
+    expect(window.location.search).toBe('?place=7');
   });
 
   test('a refused save stays, says why and marks the fields', async () => {

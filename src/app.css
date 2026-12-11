@@ -37,14 +37,36 @@ form[aria-busy] button {
   }
 }
 
+/* The maps' attribution, which the tiles' licence asks for: MapLibre's
+   compact control as a muted pill in the corner, in the app's colours and
+   type (its "i" turned light in the dark theme), 0.75rem in like the zoom
+   buttons. */
+.maplibregl-map .maplibregl-ctrl-attrib,
+.maplibregl-map .maplibregl-ctrl-attrib.maplibregl-compact {
+  border-radius: var(--radius-md);
+  background: color-mix(in oklab, var(--background) 85%, transparent);
+  color: var(--muted-foreground);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+.maplibregl-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl {
+  margin: 0 0.75rem 0.75rem 0;
+}
+.maplibregl-map .maplibregl-ctrl-attrib a {
+  color: inherit;
+}
+.maplibregl-map .maplibregl-ctrl-attrib a:hover {
+  color: var(--foreground);
+}
+.dark .maplibregl-ctrl-attrib-button {
+  filter: invert(1);
+}
+
 /* The places map on a small screen: the panel is a sheet over its bottom,
    so the attribution moves to the top, under the search where the page's
-   panel floats one there (data-top), and the zoom buttons go (pinch, or
-   double-tap). */
+   panel floats one there (data-top). */
 @media (width < 64rem) {
-  .place-map .maplibregl-ctrl-top-right {
-    display: none;
-  }
   .place-map .maplibregl-ctrl-bottom-right {
     top: 0;
     bottom: auto;

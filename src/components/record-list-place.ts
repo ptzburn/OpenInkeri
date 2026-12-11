@@ -1,5 +1,5 @@
 // Where in the records list a record's pages were opened from (its kind,
-// search, page and source, carried in their URLs), so their breadcrumbs,
+// search, page, source and locality, carried in their URLs), so their breadcrumbs,
 // Cancel and saves lead back to the same place. Shared by the record's
 // read-only page and its edit form (./record-edit-form.tsx), apart from it
 // so the read-only page doesn't load the form.
@@ -17,6 +17,7 @@ export interface ListPlace {
   q?: string;
   page?: string;
   source?: string;
+  place?: string;
   photo?: string;
 }
 
@@ -26,12 +27,13 @@ export const listPlaceOf = (search: ListPlace): ListPlace => ({
   q: search.q,
   page: search.page,
   source: search.source,
+  place: search.place,
 });
 
 /** The records list where it was. */
 export function returnHref(place: ListPlace): string {
-  const { kind, q, page, source } = place;
-  return paths.records({ kind, q, page, source });
+  const { kind, q, page, source, place: locality } = place;
+  return paths.records({ kind, q, page, source, place: locality });
 }
 
 /** The breadcrumbs of a record's own pages (`label`, its own step), from the records list. */

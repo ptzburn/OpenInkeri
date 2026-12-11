@@ -532,6 +532,7 @@ export default function RecordEditForm(props: {
             <input type="hidden" name="returnQ" value={props.returnTo.q ?? ''} />
             <input type="hidden" name="returnPage" value={props.returnTo.page ?? ''} />
             <input type="hidden" name="returnSource" value={props.returnTo.source ?? ''} />
+            <input type="hidden" name="returnPlace" value={props.returnTo.place ?? ''} />
             <input type="hidden" name="returnPhoto" value={props.returnTo.photo ?? ''} />
             <input type="hidden" name="id" value={r.id || ''} />
             <Show when={props.panel}>
@@ -770,6 +771,7 @@ export default function RecordEditForm(props: {
               <input type="hidden" name="returnQ" value={props.returnTo.q ?? ''} />
               <input type="hidden" name="returnPage" value={props.returnTo.page ?? ''} />
               <input type="hidden" name="returnSource" value={props.returnTo.source ?? ''} />
+              <input type="hidden" name="returnPlace" value={props.returnTo.place ?? ''} />
               <input type="hidden" name="returnPhoto" value={props.returnTo.photo ?? ''} />
             </DeleteSection>
           </Show>

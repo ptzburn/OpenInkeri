@@ -1,7 +1,12 @@
-import { describe, expect, test } from 'vite-plus/test';
+import '@solidjs/diagnostics/vitest';
+import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
+import { afterEach, describe, expect, test, vi } from 'vite-plus/test';
 
 import type { PlaceMarker } from '~/data/places';
-import { parishMarkers } from './places-map';
+import { captureArtifact } from '~/testing/capture';
+import { MapCard, MapCardFacts, parishMarkers } from './places-map';
+
+afterEach(() => cleanup());
 
 // Two parishes' localities: Губаницы's church is Горки; Кобрино has none set.
 const at = (id: number, parishId: number | null, latitude: number, longitude: number) =>
@@ -52,5 +57,56 @@ describe('parishMarkers', () => {
     const [kobrino] = parishMarkers(located.slice(2, 4), [parishes[1]]);
     expect(kobrino.latitude).toBeCloseTo(59.1);
     expect(kobrino.longitude).toBeCloseTo(30.2);
+  });
+});
+
+describe('<MapCard />', () => {
+  test('names the locality, says what it is, and leads on; Close lets it go', async () => {
+    const onClose = vi.fn();
+    const { artifact } = await captureArtifact(
+      () => {
+        render(() => (
+          <MapCard
+            names={{ ru: 'Горки', fi: 'Gorkka' }}
+            description="Village · Hevaa parish"
+            action={{ href: '/records?place=1', label: 'Show records' }}
+            onClose={onClose}
+          >
+            <MapCardFacts
+              facts={[
+                { label: 'Records', value: '331' },
+                { label: 'Location', value: 'Approximate' },
+              ]}
+            />
+          </MapCard>
+        ));
+      },
+      { scenario: 'map-card' },
+    );
+    expect(artifact).toHaveNoDiagnostics();
+    const card = screen.getByRole('region', { name: 'Gorkka' });
+    expect(card.textContent).toMatch(/^Gorkka\s*Горки\s*Village · Hevaa parish/);
+    const facts = [...card.querySelectorAll('dt')].map((dt) => [
+      dt.textContent,
+      dt.nextElementSibling?.textContent,
+    ]);
+    expect(facts).toEqual([
+      ['Records', '331'],
+      ['Location', 'Approximate'],
+    ]);
+    expect(within(card).getByRole('link', { name: 'Show records' })).toHaveAttribute(
+      'href',
+      '/records?place=1',
+    );
+    fireEvent.click(within(card).getByRole('button', { name: 'Close' }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  test('without an action, has no footer link', () => {
+    render(() => (
+      <MapCard names={{ ru: 'Ёлкино', fi: null }} description="Village" onClose={() => {}} />
+    ));
+    const card = screen.getByRole('region', { name: 'Ёлкино' });
+    expect(within(card).queryByRole('link')).toBeNull();
   });
 });

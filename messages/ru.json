@@ -320,6 +320,8 @@
   "records_add": "Добавить запись",
   "records_source": "Источник: {title}",
   "records_source_clear": "Все источники",
+  "records_place": "Населённый пункт: {name}",
+  "records_place_clear": "Все населённые пункты",
   "record_new_title": "Новая запись",
   "record_edit_source": "Источник",
   "record_edit_page": "Страница",
@@ -612,6 +614,25 @@
     }
   ],
   "places_row_actions": "Действия",
+  "map_zoom_in": "Приблизить",
+  "map_zoom_out": "Отдалить",
+  "places_card_records": "Записи",
+  "places_card_location": "Местоположение",
+  "places_show_records": "Показать записи",
+  "places_card_close": "Закрыть",
+  "places_row_parish": "Приход {parish}",
+  "places_records": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} запись",
+        "countPlural=few": "{count} записи",
+        "countPlural=many": "{count} записей",
+        "countPlural=*": "{count} записи"
+      }
+    }
+  ],
   "form_list_add": "Добавить",
   "form_list_remove": "Убрать «{value}»",
   "form_list_repeated": "«{value}» уже есть.",

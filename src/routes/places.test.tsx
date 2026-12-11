@@ -263,11 +263,13 @@ describe('/ (the localities over the map)', () => {
     // English leads with the Finnish name, where there is one, and sorts by it.
     await waitFor(() => expect(names(container)).toEqual(['Gorkka', 'Ёлкино', 'Мыза Кикерино']));
     const [gorki, , kikerino] = rows(container);
-    // The other name, and the parish by its Finnish name. A village says
-    // nothing of its type, and neither records nor spellings are shown.
-    expect(gorki.textContent).toMatch(/^Gorkka\s*Горки\s*Hevaa$/);
+    // The other name, then the parish by its Finnish name and how many
+    // records. A village says nothing of its type, and spellings aren't shown.
+    expect(gorki.textContent).toMatch(/^Gorkka\s*Горки\s*Hevaa parish · 331 records$/);
     // A manor says so; one the map can't show is marked.
-    expect(kikerino.textContent).toMatch(/^Мыза Кикерино\s*Manor\s*Not located$/);
+    expect(kikerino.textContent).toMatch(/^Мыза Кикерино\s*4 records\s*Manor\s*Not located$/);
+    // Nothing picked: no way to any records.
+    expect(screen.queryByRole('link', { name: 'Show records' })).toBeNull();
 
     const pick = within(gorki as HTMLElement).getAllByRole('button')[0];
     const { artifact } = await captureArtifact(
@@ -279,6 +281,17 @@ describe('/ (the localities over the map)', () => {
       { scenario: 'villages-pick' },
     );
     expect(artifact).toHaveNoDiagnostics();
+    // Picked, the row leads to its records (the map's card does from lg up).
+    expect(
+      within(gorki as HTMLElement).getByRole('link', { name: 'Show records' }),
+    ).toHaveAttribute('href', '/records?place=1');
+
+    // One without records picked: nowhere to go.
+    const pickYolkino = within(rows(container)[1] as HTMLElement).getAllByRole('button')[0];
+    fireEvent.click(pickYolkino);
+    await waitFor(() => expect(pickYolkino).toHaveAttribute('aria-pressed', 'true'));
+    expect(pick).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('link', { name: 'Show records' })).toBeNull();
   });
 
   test('in Russian, only the Russian name is shown', async () => {
@@ -287,7 +300,7 @@ describe('/ (the localities over the map)', () => {
       const { container } = renderAt('/');
       await waitFor(() => expect(names(container)).toHaveLength(3));
       await waitFor(() => expect(names(container)).toEqual(['Горки', 'Ёлкино', 'Мыза Кикерино']));
-      expect(rows(container)[0].textContent).toMatch(/^Горки\s*Губаницы$/);
+      expect(rows(container)[0].textContent).toMatch(/^Горки\s*Приход Губаницы · 331 запись$/);
       expect(container).not.toHaveTextContent('Gorkka');
     } finally {
       document.cookie = 'PARAGLIDE_LOCALE=; path=/; max-age=0';
@@ -745,7 +758,7 @@ describe('/places/parishes', () => {
     await waitFor(() => expect(window.location.search).toBe('?parish=5'));
     await waitFor(() => expect(names(container)).toEqual(['Gorkka']));
     // Narrowed to the parish: the rows don't repeat it.
-    expect(rows(container)[0].textContent).toMatch(/^Gorkka\s*Горки$/);
+    expect(rows(container)[0].textContent).toMatch(/^Gorkka\s*Горки\s*331 records$/);
     expect(screen.getByText('Parish: Hevaa')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Show all parishes' })).toHaveAttribute('href', '/');
     // The search form keeps the filter.

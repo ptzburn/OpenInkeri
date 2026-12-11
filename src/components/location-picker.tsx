@@ -1,4 +1,7 @@
+import type { JSX } from '@solidjs/web';
 import { Show, createEffect, createSignal, onSettled, untrack } from 'solid-js';
+import ZoomInIcon from '~icons/ri/add-line';
+import ZoomOutIcon from '~icons/ri/subtract-line';
 import type {
   ExpressionSpecification,
   GeoJSONSource,
@@ -10,8 +13,12 @@ import type {
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 
+import { Button } from '~/components/ui/button';
+import { ButtonGroup } from '~/components/ui/button-group';
+import { useMediaQuery } from '~/lib/hooks/use-media-query';
 import type { PlaceMarker } from '~/data/places';
 import { parseCoordinates } from '~/lib/coordinates';
+import { cn } from '~/lib/utils';
 import { distanceKm } from '~/lib/gazetteer';
 import { localName } from '~/lib/format';
 import { m } from '~/paraglide/messages.js';
@@ -42,10 +49,15 @@ const DOTS = `${PLACES}-dots`;
 const CHURCHES = `${PLACES}-churches`;
 const CHURCH_ICON = 'church';
 const HALO = `${PLACES}-halo`;
-// The place the map names (pointed at, here or in a list, or picked): a
-// feature state, so only its dot is drawn anew.
+// The place the map names (pointed at, here or in a list, or picked), and
+// the one a detail card stands over: feature states, so only their dots are
+// drawn anew.
 const ACCENT = '#2563eb';
-const accented: ExpressionSpecification = ['boolean', ['feature-state', 'accent'], false];
+const accented: ExpressionSpecification = [
+  'any',
+  ['boolean', ['feature-state', 'accent'], false],
+  ['boolean', ['feature-state', 'picked'], false],
+];
 
 /**
  * A marker on the map: a locality as recorded, or (`estimated`) a parish
@@ -218,18 +230,24 @@ function webglSupported() {
 const styleFor = () =>
   getComputedStyle(document.documentElement).colorScheme === 'dark' ? STYLE.dark : STYLE.light;
 
-// Tailwind's lg breakpoint, where the panel becomes a column beside the map.
+// Tailwind's lg breakpoint, where the panel becomes a card over the map.
 const LG = '(min-width: 64rem)';
 
-// What a MapForm's panel covers of the map, for the view to centre on the
-// rest: from lg up its column along the left edge (w-md, 28rem); below, the
-// search floating at the top and the collapsed sheet, a third of the height.
+// What a MapPanel covers of the map, for the view to centre on the rest:
+// from lg up its card along the left edge (0.75rem in, w-96: 24.75rem);
+// below, the search floating at the top and the collapsed sheet, a third of
+// the height.
 function panelPadding(container: HTMLElement) {
   const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
   return matchMedia(LG).matches
-    ? { left: 28 * rem, top: 0, right: 0, bottom: 0 }
+    ? { left: 24.75 * rem, top: 0, right: 0, bottom: 0 }
     : { left: 0, top: 4.5 * rem, right: 0, bottom: container.clientHeight / 3 };
 }
+
+// The detail card's width (w-72) and the room it keeps from the map's
+// edges, for it to stay in sight over a locality near one.
+const DETAIL_WIDTH_PX = 288;
+const DETAIL_MARGIN_PX = 8;
 
 // How far from its church a parish's localities are taken to lie: farther,
 // they are likely misplaced, and fitting them would show half the country.
@@ -298,7 +316,11 @@ export const churchPoint = (markers: PlaceMarker[] | undefined, parishId: number
  *
  * Without `onPick` the map only shows (the places lists): a click on a dot
  * names it and hands it to `onSelect`, and `pointed` names a dot pointed at
- * elsewhere (its row).
+ * elsewhere (its row). With `detail` the locality `target` gets that card
+ * over its dot in place of its name (above it, or below near the map's top),
+ * following the view; under a MapPanel only from lg up, where the panel's
+ * sheet doesn't cover the map. Zooming is a button group at the top right (under
+ * a MapPanel only from lg up too: a phone pinches).
  * MapLibre needs the browser (and WebGL), so it loads after the page
  * settles, only here; without WebGL the map says so and the field is all.
  */
@@ -316,6 +338,8 @@ export default function LocationPicker(props: {
   target?: number | null;
   /** A locality pointed at elsewhere (its row in a list): its dot is named, the view stays. */
   pointed?: number | null;
+  /** What `target` is, as a card over its dot (a MapCard), rendered once it shows. */
+  detail?: () => JSX.Element;
   /** The points the view frames whenever they change, while the map has no coordinates of its own. */
   frame?: MapMarker[];
   /** A MapPanel lies over the map. */
@@ -330,6 +354,12 @@ export default function LocationPicker(props: {
   // Names a known locality in the popup, as pointing at its dot does; set once the map is up.
   let namePlace: ((place: MapMarker) => void) | undefined;
   let unname: (() => void) | undefined;
+  // Accents the dot of the locality a detail card names, or (null) none.
+  let pickPlace: ((id: number | null) => void) | undefined;
+  // Whether `target` gets the detail card: a MapPanel's sheet covers the
+  // map below lg, so there the dot is named instead.
+  const wide = useMediaQuery(LG);
+  const carded = () => !!props.detail && (!props.panel || wide());
   let reaccent: (() => void) | undefined;
   // The dots' data as last given, for a style (re)load to draw.
   let places = placesData([]);
@@ -362,7 +392,7 @@ export default function LocationPicker(props: {
       if (next !== style) created?.setStyle((style = next));
     };
     const themeWatch = new MutationObserver(restyle);
-    void import('maplibre-gl').then(({ Map, Marker, NavigationControl, Popup, setWorkerUrl }) => {
+    void import('maplibre-gl').then(({ Map, Marker, Popup, setWorkerUrl }) => {
       if (disposed || !container) return;
       if (!webglSupported()) {
         setUnsupported(true);
@@ -399,7 +429,6 @@ export default function LocationPicker(props: {
         cover();
         covered.on('resize', cover);
       }
-      created.addControl(new NavigationControl({ showCompass: false }), 'top-right');
       // The dots go on with each style, the theme switch's included.
       const withPlaces = created;
       withPlaces.on('style.load', () => {
@@ -421,23 +450,38 @@ export default function LocationPicker(props: {
         if (id !== null) withPopup.setFeatureState({ source: PLACES, id }, { accent: true });
       };
       popup.on('close', () => setAccent(null));
-      // A new style's dots start plain: the accent goes on them again.
+      // The dot a detail card stands over keeps its accent apart, whatever
+      // the popup names meanwhile.
+      let picked: number | null = null;
+      const setPicked = (id: number | null) => {
+        const drawn = !!withPopup.getSource(PLACES);
+        if (picked !== null && drawn)
+          withPopup.setFeatureState({ source: PLACES, id: picked }, { picked: false });
+        picked = id;
+        if (id !== null && drawn)
+          withPopup.setFeatureState({ source: PLACES, id }, { picked: true });
+      };
+      // A new style's dots start plain: the accents go on them again.
       reaccent = () => {
         const id = accent;
         accent = null;
         setAccent(id);
+        setPicked(picked);
       };
       const under = (point: { x: number; y: number }) =>
         withPopup.getLayer(DOTS)
           ? withPopup.queryRenderedFeatures([point.x, point.y], { layers: [DOTS, CHURCHES] })
           : [];
+      // The dot a detail card stands over has its name there: no popup.
       const name = (feature: ReturnType<typeof under>[number]) => {
         const [lng, lat] = (feature.geometry as { coordinates: [number, number] }).coordinates;
         const properties = feature.properties as PlaceProperties;
+        if (properties.id === picked) return void popup.remove();
         popup.setLngLat([lng, lat]).setDOMContent(describePlace(properties)).addTo(withPopup);
         setAccent(properties.id);
       };
       namePlace = (place) => {
+        if (place.id === picked) return void popup.remove();
         popup
           .setLngLat([place.longitude, place.latitude])
           .setDOMContent(describePlace(propertiesOf(place, null)))
@@ -445,6 +489,11 @@ export default function LocationPicker(props: {
         setAccent(place.id);
       };
       unname = () => popup.remove();
+      // The card names its locality: a popup naming it already goes.
+      pickPlace = (id) => {
+        if (id !== null && accent === id) popup.remove();
+        setPicked(id);
+      };
       created.on('mousemove', (event) => {
         const [feature] = under(event.point);
         withPopup.getCanvas().style.cursor = feature ? 'pointer' : '';
@@ -511,8 +560,12 @@ export default function LocationPicker(props: {
   createEffect(
     () => ({ map: map(), target: props.target ?? null, markers: props.markers ?? [] }),
     ({ map, target, markers }) => {
-      // Cleared, the same locality picked again flies there again.
-      if (target === null) flownTo = null;
+      // Cleared, the same locality picked again flies there again (and a
+      // dot a detail card accented goes plain).
+      if (target === null) {
+        if (flownTo !== null) pickPlace?.(null);
+        flownTo = null;
+      }
       if (!map || target === null || target === flownTo) return;
       const place = markers.find((p) => p.id === target);
       if (!place) return;
@@ -521,9 +574,46 @@ export default function LocationPicker(props: {
         center: [place.longitude, place.latitude],
         zoom: Math.max(map.getZoom(), PLACE_ZOOM),
       });
-      namePlace?.(place);
+      if (untrack(carded)) pickPlace?.(place.id);
+      else namePlace?.(place);
     },
     { name: 'map-target' },
+  );
+  // Where the detail card stands: over the target's dot, following the view
+  // as it moves; below the dot when there is no room above, and kept off
+  // the map's sides. Whether it stands at all is apart, so the card isn't
+  // asked again on every frame of a move.
+  const [carding, setCarding] = createSignal(false, { name: 'map-detail-shown' });
+  const [anchor, setAnchor] = createSignal(
+    { x: 0, y: 0, below: false },
+    { name: 'map-detail-anchor' },
+  );
+  createEffect(
+    () => {
+      const target = props.target ?? null;
+      const place = target === null ? null : props.markers?.find((p) => p.id === target);
+      return { map: map(), place: carded() ? (place ?? null) : null };
+    },
+    ({ map, place }) => {
+      setCarding(!!map && !!place);
+      if (!map || !place) return;
+      const follow = () => {
+        const { x, y } = map.project([place.longitude, place.latitude]);
+        const box = map.getContainer();
+        const half = DETAIL_WIDTH_PX / 2 + DETAIL_MARGIN_PX;
+        setAnchor({
+          x: Math.min(Math.max(x, half), Math.max(half, box.clientWidth - half)),
+          y,
+          below: y < box.clientHeight * 0.45,
+        });
+      };
+      follow();
+      map.on('move', follow);
+      return () => {
+        map.off('move', follow);
+      };
+    },
+    { name: 'map-detail-follow' },
   );
   // A locality pointed at elsewhere: named while pointed at. The markers
   // count only then, so a pointer away doesn't close a name given since.
@@ -593,6 +683,45 @@ export default function LocationPicker(props: {
         <p class="grid h-full place-items-center p-4 text-center text-sm text-muted-foreground">
           {m.map_webgl_unsupported()}
         </p>
+      </Show>
+      <Show when={map()}>
+        {(shown) => (
+          <ButtonGroup
+            orientation="vertical"
+            class={cn('absolute top-3 right-3 z-2', props.panel && 'max-lg:hidden')}
+          >
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label={m.map_zoom_in()}
+              title={m.map_zoom_in()}
+              onClick={() => shown().zoomIn()}
+            >
+              <ZoomInIcon aria-hidden="true" />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label={m.map_zoom_out()}
+              title={m.map_zoom_out()}
+              onClick={() => shown().zoomOut()}
+            >
+              <ZoomOutIcon aria-hidden="true" />
+            </Button>
+          </ButtonGroup>
+        )}
+      </Show>
+      <Show when={carding()}>
+        <div
+          class={[
+            // The app's type, not the map's (MapLibre sets its own).
+            'absolute z-3 w-72 -translate-x-1/2 font-sans',
+            anchor().below ? 'pt-4' : '-translate-y-full pb-4',
+          ]}
+          style={{ left: `${anchor().x}px`, top: `${anchor().y}px` }}
+        >
+          {props.detail?.()}
+        </div>
       </Show>
     </div>
   );

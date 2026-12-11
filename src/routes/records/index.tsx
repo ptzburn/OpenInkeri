@@ -12,6 +12,7 @@ import SearchBox from '~/components/search-box';
 import { Badge } from '~/components/ui/badge';
 import { type RecordKind, isRecordKind, recordKinds } from '~/lib/record-kinds';
 import { getRecords } from '~/data/records';
+import { localName } from '~/lib/format';
 import { idParam, stringParams } from '~/lib/route-params';
 import { m } from '~/paraglide/messages.js';
 import { paths } from '~/router';
@@ -24,21 +25,22 @@ const kindOf = (kind: string | undefined): RecordKind => (isRecordKind(kind) ? k
 // Signed-in users only: getRecords redirects a signed-out visitor to
 // sign-in (src/data/records.ts). ?kind= is the kind of record, ?source= the
 // source of that kind the list is narrowed to (the sources list links
-// there), ?q= the search and ?page= the page, so all survive reloads and
-// can be shared.
+// there), ?place= the locality it is narrowed to (the map links there), ?q=
+// the search and ?page= the page, so all survive reloads and can be shared.
 const crumbs: Crumbs = () => [{ label: m.records_title() }];
 
 export const route = defineFileRoute('/records/', {
   info: { crumbs },
-  search: stringParams('kind', 'q', 'page', 'source'),
+  search: stringParams('kind', 'q', 'page', 'source', 'place'),
   preload: ({ location }) => {
-    const { kind, q, page, source } = location.query;
+    const { kind, q, page, source, place } = location.query;
     const text = (value: unknown) => (typeof value === 'string' ? value : undefined);
     void getRecords(
       kindOf(text(kind)),
       text(q) ?? '',
       pageNumber(text(page)),
       idParam(text(source)),
+      idParam(text(place)),
     );
   },
 });
@@ -48,7 +50,13 @@ export default function Records() {
   const kind = createMemo(() => kindOf(search.kind), { name: 'records-kind' });
   const list = createMemo(
     (): Promise<QueryData<typeof getRecords>> =>
-      getRecords(kind(), search.q ?? '', pageNumber(search.page), idParam(search.source)),
+      getRecords(
+        kind(),
+        search.q ?? '',
+        pageNumber(search.page),
+        idParam(search.source),
+        idParam(search.place),
+      ),
     { name: 'records-list' },
   );
   const busy = useListBusy(list);
@@ -58,15 +66,16 @@ export default function Records() {
   const searchFor = (value: string) =>
     setSearch({ q: value || undefined, page: undefined }, { replace: true });
 
-  // Links keep the search; baptisms, the default kind, and page 1 stay out
-  // of the URL. Pages keep the source too; another kind's tab has none of
-  // its records.
+  // Links keep the search and the locality; baptisms, the default kind,
+  // and page 1 stay out of the URL. Pages keep the source too; another
+  // kind's tab has none of its records.
   const link = (to: RecordKind, page = 1) =>
     paths.records({
       kind: to === 'baptisms' ? undefined : to,
       q: search.q,
       page: page > 1 ? String(page) : undefined,
       source: to === kind() ? search.source : undefined,
+      place: search.place,
     });
   const pageLink = (page: number) => link(kind(), page);
   // Where the edit pages return to: this list as it is now.
@@ -75,6 +84,7 @@ export default function Records() {
     q: search.q,
     page: search.page,
     source: search.source,
+    place: search.place,
   });
 
   return (
@@ -113,6 +123,9 @@ export default function Records() {
         <Show when={search.source}>
           {(source) => <input type="hidden" name="source" value={source()} />}
         </Show>
+        <Show when={search.place}>
+          {(place) => <input type="hidden" name="place" value={place()} />}
+        </Show>
       </SearchBox>
       {/* The source the list is narrowed to, and the way back to all. */}
       <Show when={list()?.source}>
@@ -120,10 +133,24 @@ export default function Records() {
           <div class="flex flex-wrap items-center gap-2">
             <Badge variant="secondary">{m.records_source({ title: source().title })}</Badge>
             <a
-              href={paths.records({ kind: search.kind, q: search.q })}
+              href={paths.records({ kind: search.kind, q: search.q, place: search.place })}
               class="text-sm underline underline-offset-4 hover:text-muted-foreground"
             >
               {m.records_source_clear()}
+            </a>
+          </div>
+        )}
+      </Show>
+      {/* The locality the list is narrowed to, and the way back to all. */}
+      <Show when={list()?.place}>
+        {(place) => (
+          <div class="flex flex-wrap items-center gap-2">
+            <Badge variant="secondary">{m.records_place({ name: localName(place().names) })}</Badge>
+            <a
+              href={paths.records({ kind: search.kind, q: search.q, source: search.source })}
+              class="text-sm underline underline-offset-4 hover:text-muted-foreground"
+            >
+              {m.records_place_clear()}
             </a>
           </div>
         )}
