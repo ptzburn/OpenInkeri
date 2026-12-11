@@ -6,7 +6,7 @@ import { cn } from '~/lib/utils';
 
 // Tabs that are links to pages (a list's sections, each its own URL): shadcn's
 // tabs look, from the registry's own variants, over plain links rather than
-// Kobalte's Tabs, whose roving focus can't leave a tab the route keeps
+// UI SDK's Tabs, whose roving focus can't leave a tab the route keeps
 // selected. So each tab is a link the keyboard tabs to, that works before
 // JavaScript loads and opens in a new tab; the current one says so with
 // aria-current="page" (the router sets it on an exact match, or `current`).

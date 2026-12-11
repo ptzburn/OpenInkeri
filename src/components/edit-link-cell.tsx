@@ -15,8 +15,7 @@ export default function EditLinkCell(props: { href?: string; label: string }) {
       {(href) => (
         <TableCell class="w-0 text-right">
           <Button
-            as="a"
-            href={href()}
+            render={(part) => <a {...part} href={href()} />}
             variant="ghost"
             size="icon-sm"
             aria-label={props.label}

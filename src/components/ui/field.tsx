@@ -1,93 +1,70 @@
-import type { PolymorphicProps } from '@kobalte/core/polymorphic';
-import { Polymorphic } from '@kobalte/core/polymorphic';
-import type { ComponentProps, JSX, ValidComponent } from '@solidjs/web';
-import { cn } from '~/lib/utils';
+import { type ComponentProps, type JSX } from '@solidjs/web';
 import { cva, type VariantProps } from 'class-variance-authority';
+import { createMemo, For, omit, Show } from 'solid-js';
 
-import { children, createMemo, For, omit, Show } from 'solid-js';
-import { Label } from './label.tsx';
-import { Separator } from './separator.tsx';
+import { cn } from '~/lib/utils';
+import { Label } from '~/components/ui/label';
+import { Separator } from '~/components/ui/separator';
 
-type FieldSetProps<T extends ValidComponent = 'fieldset'> = ComponentProps<T> & {
+type FieldSetProps = ComponentProps<'fieldset'> & {
   class?: string | undefined;
 };
 
-const FieldSet = <T extends ValidComponent = 'fieldset'>(
-  props: PolymorphicProps<T, FieldSetProps<T>>,
-) => {
-  const local = props as FieldSetProps;
-  const others = omit(local, 'class');
+const FieldSet = (props: FieldSetProps) => (
+  <fieldset
+    data-slot="field-set"
+    {...props}
+    class={cn(
+      'gap-6 has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3 flex flex-col',
+      props.class,
+    )}
+  />
+);
 
-  return (
-    <Polymorphic<FieldSetProps>
-      as="fieldset"
-      data-slot="field-set"
-      class={cn(
-        'gap-6 has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3 flex flex-col',
-        local.class,
-      )}
-      {...others}
-    />
-  );
-};
-
-type FieldLegendProps<T extends ValidComponent = 'legend'> = ComponentProps<T> & {
+type FieldLegendProps = ComponentProps<'legend'> & {
   class?: string | undefined;
   variant?: 'legend' | 'label';
 };
 
-const FieldLegend = <T extends ValidComponent = 'legend'>(
-  props: PolymorphicProps<T, FieldLegendProps<T>>,
-) => {
-  const local = props as FieldLegendProps;
-  const others = omit(local, 'class', 'variant');
-
+const FieldLegend = (props: FieldLegendProps) => {
+  const others = omit(props, 'class', 'variant');
   return (
-    <Polymorphic<FieldLegendProps>
-      as="legend"
+    <legend
       data-slot="field-legend"
-      data-variant={local.variant ?? 'legend'}
+      data-variant={props.variant ?? 'legend'}
       class={cn(
         'mb-3 font-medium data-[variant=label]:text-sm data-[variant=legend]:text-base',
-        local.class,
+        props.class,
       )}
       {...others}
     />
   );
 };
 
-type FieldGroupProps<T extends ValidComponent = 'div'> = ComponentProps<T> & {
+type FieldGroupProps = ComponentProps<'div'> & {
   class?: string | undefined;
 };
 
-const FieldGroup = <T extends ValidComponent = 'div'>(
-  props: PolymorphicProps<T, FieldGroupProps<T>>,
-) => {
-  const local = props as FieldGroupProps;
-  const others = omit(local, 'class');
+const FieldGroup = (props: FieldGroupProps) => (
+  <div
+    data-slot="field-group"
+    {...props}
+    class={cn(
+      'group/field-group gap-7 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4 @container/field-group flex w-full flex-col',
+      props.class,
+    )}
+  />
+);
 
-  return (
-    <Polymorphic<FieldGroupProps>
-      as="div"
-      data-slot="field-group"
-      class={cn(
-        '@container/field-group gap-7 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4 group/field-group flex w-full flex-col',
-        local.class,
-      )}
-      {...others}
-    />
-  );
-};
-
-const fieldVariants = cva('data-[invalid=true]:text-destructive gap-3 group/field flex w-full', {
+const fieldVariants = cva('group/field gap-3 data-invalid:text-destructive flex w-full', {
   variants: {
     orientation: {
       vertical:
-        'flex-col *:w-full [&>.sr-only]:w-auto [&>[data-slot=select]>[data-slot=select-trigger]]:w-full',
+        'flex-col [&>.sr-only]:w-auto [&>:where(:not([popover],[data-presentation]))]:w-full',
       horizontal:
-        'flex-row items-center has-[>[data-slot=field-content]]:items-start *:data-[slot=field-label]:flex-auto has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px has-[>[data-slot=field-content]]:[&>[data-slot=checkbox]]:mt-px has-[>[data-slot=field-content]]:[&>[data-slot=radio-group-item]]:mt-px',
+        'flex-row items-center has-[>[data-slot=field-content]]:items-start *:data-[slot=field-label]:flex-auto has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px',
       responsive:
-        'flex-col *:w-full @md/field-group:flex-row @md/field-group:items-center @md/field-group:*:w-auto @md/field-group:has-[>[data-slot=field-content]]:items-start @md/field-group:*:data-[slot=field-label]:flex-auto [&>.sr-only]:w-auto @md/field-group:has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px @md/field-group:has-[>[data-slot=field-content]]:[&>[data-slot=checkbox]]:mt-px @md/field-group:has-[>[data-slot=field-content]]:[&>[data-slot=radio-group-item]]:mt-px [&>[data-slot=select]>[data-slot=select-trigger]]:w-full @md/field-group:[&>[data-slot=select]>[data-slot=select-trigger]]:w-auto',
+        'flex-col @md/field-group:flex-row @md/field-group:items-center @md/field-group:has-[>[data-slot=field-content]]:items-start @md/field-group:*:data-[slot=field-label]:flex-auto [&>.sr-only]:w-auto [&>:where(:not([popover],[data-presentation]))]:w-full @md/field-group:[&>:where(:not([popover],[data-presentation]))]:w-auto @md/field-group:has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px',
     },
   },
   defaultVariants: {
@@ -95,207 +72,160 @@ const fieldVariants = cva('data-[invalid=true]:text-destructive gap-3 group/fiel
   },
 });
 
-type FieldProps<T extends ValidComponent = 'div'> = ComponentProps<T> &
+type FieldProps = ComponentProps<'div'> &
   VariantProps<typeof fieldVariants> & {
     class?: string | undefined;
-    orientation?: 'vertical' | 'horizontal' | 'responsive';
   };
 
-const Field = <T extends ValidComponent = 'div'>(props: PolymorphicProps<T, FieldProps<T>>) => {
-  const local = props as FieldProps;
-  const others = omit(local, 'class', 'orientation');
-
+const Field = (props: FieldProps) => {
+  const others = omit(props, 'class', 'orientation');
   return (
-    <Polymorphic<FieldProps>
-      as="div"
+    <div
       role="group"
       data-slot="field"
-      data-orientation={local.orientation ?? 'vertical'}
-      class={cn(fieldVariants({ orientation: local.orientation }), local.class)}
+      data-orientation={props.orientation ?? 'vertical'}
+      class={cn(fieldVariants({ orientation: props.orientation }), props.class)}
       {...others}
     />
   );
 };
 
-type FieldContentProps<T extends ValidComponent = 'div'> = ComponentProps<T> & {
+type FieldContentProps = ComponentProps<'div'> & {
   class?: string | undefined;
 };
 
-const FieldContent = <T extends ValidComponent = 'div'>(
-  props: PolymorphicProps<T, FieldContentProps<T>>,
-) => {
-  const local = props as FieldContentProps;
-  const others = omit(local, 'class');
+const FieldContent = (props: FieldContentProps) => (
+  <div
+    data-slot="field-content"
+    {...props}
+    class={cn('group/field-content gap-1 flex flex-1 flex-col leading-snug', props.class)}
+  />
+);
 
-  return (
-    <Polymorphic<FieldContentProps>
-      as="div"
-      data-slot="field-content"
-      class={cn('gap-1 group/field-content flex flex-1 flex-col leading-snug', local.class)}
-      {...others}
-    />
-  );
-};
-
-type FieldLabelProps<T extends ValidComponent = 'label'> = ComponentProps<T> & {
+type FieldLabelProps = ComponentProps<typeof Label> & {
   class?: string | undefined;
 };
 
-const FieldLabel = <T extends ValidComponent = 'label'>(
-  props: PolymorphicProps<T, FieldLabelProps<T>>,
-) => {
-  const local = props as FieldLabelProps;
-  const others = omit(local, 'class');
+const FieldLabel = (props: FieldLabelProps) => (
+  <Label
+    data-slot="field-label"
+    {...props}
+    class={cn(
+      'group/field-label peer/field-label gap-2 leading-snug group-data-[disabled=true]/field:opacity-50 has-data-checked:border-primary/30 has-data-checked:bg-primary/5 has-[>[data-slot=field]]:rounded-md has-[>[data-slot=field]]:border has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:bg-muted/50 has-[>[data-slot=field]]:has-[:focus-visible]:border-ring has-[>[data-slot=field]]:has-[:focus-visible]:ring-3 has-[>[data-slot=field]]:has-[:focus-visible]:ring-ring/50 *:data-[slot=field]:p-3 dark:has-data-checked:border-primary/20 dark:has-data-checked:bg-primary/10 flex w-fit leading-snug',
+      'has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col',
+      props.class,
+    )}
+  />
+);
 
-  return (
-    <Label
-      data-slot="field-label"
-      class={cn(
-        'has-data-checked:bg-primary/5 has-data-checked:border-primary/30 dark:has-data-checked:border-primary/20 dark:has-data-checked:bg-primary/10 gap-2 leading-snug group-data-[disabled=true]/field:opacity-50 has-[>[data-slot=field]]:rounded-md has-[>[data-slot=field]]:border *:data-[slot=field]:p-3 group/field-label peer/field-label flex w-fit has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col',
-        local.class,
-      )}
-      {...others}
-    />
-  );
-};
-
-type FieldTitleProps<T extends ValidComponent = 'div'> = ComponentProps<T> & {
+type FieldTitleProps = ComponentProps<'div'> & {
   class?: string | undefined;
 };
 
-const FieldTitle = <T extends ValidComponent = 'div'>(
-  props: PolymorphicProps<T, FieldTitleProps<T>>,
-) => {
-  const local = props as FieldTitleProps;
-  const others = omit(local, 'class');
+const FieldTitle = (props: FieldTitleProps) => (
+  <div
+    data-slot="field-label"
+    {...props}
+    class={cn(
+      'gap-2 text-sm leading-snug font-medium group-data-[disabled=true]/field:opacity-50 flex w-fit items-center leading-snug',
+      props.class,
+    )}
+  />
+);
 
-  return (
-    <Polymorphic<FieldTitleProps>
-      as="div"
-      data-slot="field-label"
-      class={cn(
-        'gap-2 text-sm font-medium group-data-[disabled=true]/field:opacity-50 flex w-fit items-center',
-        local.class,
-      )}
-      {...others}
-    />
-  );
-};
-
-type FieldDescriptionProps<T extends ValidComponent = 'p'> = ComponentProps<T> & {
+type FieldDescriptionProps = ComponentProps<'p'> & {
   class?: string | undefined;
 };
 
-const FieldDescription = <T extends ValidComponent = 'p'>(
-  props: PolymorphicProps<T, FieldDescriptionProps<T>>,
-) => {
-  const local = props as FieldDescriptionProps;
-  const others = omit(local, 'class');
+const FieldDescription = (props: FieldDescriptionProps) => (
+  <p
+    data-slot="field-description"
+    {...props}
+    class={cn(
+      'text-left text-sm text-muted-foreground [[data-variant=legend]+&]:-mt-1.5 leading-normal font-normal group-has-data-[orientation=horizontal]/field:text-balance',
+      'last:mt-0 nth-last-2:-mt-1',
+      '[&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary',
+      props.class,
+    )}
+  />
+);
 
-  return (
-    <Polymorphic<FieldDescriptionProps>
-      as="p"
-      data-slot="field-description"
-      class={cn(
-        'text-muted-foreground text-left text-sm [[data-variant=legend]+&]:-mt-1.5 font-normal leading-normal group-has-[[data-orientation=horizontal]]/field:text-balance',
-        'last:mt-0 nth-last-2:-mt-1',
-        '[&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary',
-        local.class,
-      )}
-      {...others}
-    />
-  );
-};
-
-type FieldSeparatorProps<T extends ValidComponent = 'div'> = ComponentProps<T> & {
+type FieldSeparatorProps = ComponentProps<'div'> & {
   class?: string | undefined;
   children?: JSX.Element;
 };
 
-const FieldSeparator = <T extends ValidComponent = 'div'>(
-  props: PolymorphicProps<T, FieldSeparatorProps<T>>,
-) => {
-  const local = props as FieldSeparatorProps;
-  const others = omit(local, 'class', 'children');
-
-  const resolvedChildren = children(() => local.children);
-  const hasChildren = () => resolvedChildren.toArray().length !== 0;
-
+const FieldSeparator = (props: FieldSeparatorProps) => {
+  const others = omit(props, 'class', 'children');
   return (
-    <Polymorphic<FieldSeparatorProps>
-      as="div"
+    <div
       data-slot="field-separator"
-      data-content={hasChildren() ? 'true' : 'false'}
+      data-content={!!props.children}
       class={cn(
         '-my-2 h-5 text-sm group-data-[variant=outline]/field-group:-mb-2 relative',
-        local.class,
+        props.class,
       )}
       {...others}
     >
       <Separator class="absolute inset-0 top-1/2" />
-      <Show when={hasChildren()}>
+      <Show when={props.children}>
         <span
-          class="text-muted-foreground px-2 relative mx-auto block w-fit bg-background"
+          class="px-2 text-muted-foreground relative mx-auto block w-fit bg-background"
           data-slot="field-separator-content"
         >
-          {resolvedChildren()}
+          {props.children}
         </span>
       </Show>
-    </Polymorphic>
+    </div>
   );
 };
 
-type ErrorItem = { message?: string } | undefined;
-
-type FieldErrorProps<T extends ValidComponent = 'div'> = ComponentProps<T> & {
+type FieldErrorProps = ComponentProps<'div'> & {
   class?: string | undefined;
   children?: JSX.Element;
-  errors?: ErrorItem[];
+  errors?:
+    | ReadonlyArray<
+        | {
+            message?: string;
+          }
+        | undefined
+      >
+    | undefined;
 };
 
-const FieldError = <T extends ValidComponent = 'div'>(
-  props: PolymorphicProps<T, FieldErrorProps<T>>,
-) => {
-  const local = props as FieldErrorProps;
-  const others = omit(local, 'class', 'children', 'errors');
-
-  const resolvedChildren = children(() => local.children);
-
+const FieldError = (props: FieldErrorProps) => {
+  const others = omit(props, 'class', 'children', 'errors');
   const content = createMemo(() => {
-    const kids = resolvedChildren.toArray();
-    if (kids.length !== 0) {
-      return kids;
+    if (props.children) {
+      return props.children;
     }
-
-    const errors = local.errors?.filter((e): e is { message: string } => !!e?.message);
-    if (!errors || errors.length === 0) {
+    if (!props.errors?.length) {
       return null;
     }
-
-    const uniqueErrors = Array.from(new Map(errors.map((e) => [e.message, e])).values());
-
+    const uniqueErrors = [
+      ...new Map(props.errors.map((error) => [error?.message, error])).values(),
+    ];
     if (uniqueErrors.length === 1) {
-      return uniqueErrors[0].message;
+      return uniqueErrors[0]?.message;
     }
-
     return (
-      <ul class="ml-4 flex flex-col list-disc gap-1">
-        <For each={uniqueErrors}>{(error) => <li>{error.message}</li>}</For>
+      <ul class="ml-4 flex list-disc flex-col gap-1">
+        <For each={uniqueErrors}>
+          {(error) => <Show when={error?.message}>{(message) => <li>{message()}</li>}</Show>}
+        </For>
       </ul>
     );
   });
-
   return (
     <Show when={content()}>
-      <Polymorphic<FieldErrorProps>
-        as="div"
+      <div
         role="alert"
         data-slot="field-error"
-        class={cn('text-destructive text-sm font-normal', local.class)}
+        class={cn('text-sm text-destructive font-normal', props.class)}
         {...others}
       >
         {content()}
-      </Polymorphic>
+      </div>
     </Show>
   );
 };
@@ -311,4 +241,15 @@ export {
   FieldSeparator,
   FieldSet,
   FieldTitle,
+  fieldVariants,
+  type FieldContentProps,
+  type FieldDescriptionProps,
+  type FieldErrorProps,
+  type FieldGroupProps,
+  type FieldLabelProps,
+  type FieldLegendProps,
+  type FieldProps,
+  type FieldSeparatorProps,
+  type FieldSetProps,
+  type FieldTitleProps,
 };

@@ -215,8 +215,7 @@ export default function User(props: RouteProps<'/users/:id'>) {
           {/* Below lg the list is hidden while a user is open; back keeps
               its search. */}
           <Button
-            as="a"
-            href={paths.users({ q: search.q })}
+            render={(part) => <a {...part} href={paths.users({ q: search.q })} />}
             variant="ghost"
             size="sm"
             class="self-start lg:hidden"
@@ -261,7 +260,12 @@ export default function User(props: RouteProps<'/users/:id'>) {
           </header>
           {/* Your own details are edited on the account page. */}
           <Show when={shown().isMe} fallback={<UserAdmin user={shown()} />}>
-            <Button as="a" href={paths.account()} variant="outline" size="sm" class="self-start">
+            <Button
+              render={(part) => <a {...part} href={paths.account()} />}
+              variant="outline"
+              size="sm"
+              class="self-start"
+            >
               <SettingsIcon aria-hidden="true" />
               {m.account_manage()}
             </Button>

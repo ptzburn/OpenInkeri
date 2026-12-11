@@ -1,82 +1,27 @@
-import type { PolymorphicProps } from '@kobalte/core/polymorphic';
-import * as RadioGroupPrimitive from '@kobalte/core/radio-group';
-import type { JSX, ValidComponent } from '@solidjs/web';
+import type { ComponentProps } from '@solidjs/web';
+import * as RadioPrimitive from '@ui-sdk/solid/radio';
+
 import { cn } from '~/lib/utils';
-
-import { omit } from 'solid-js';
-
-type RadioGroupRootProps<T extends ValidComponent = 'div'> =
-  RadioGroupPrimitive.RadioGroupRootProps<T> & { class?: string | undefined };
-
-const RadioGroup = <T extends ValidComponent = 'div'>(
-  props: PolymorphicProps<T, RadioGroupRootProps<T>>,
-) => {
-  const local = props as RadioGroupRootProps;
-  const others = omit(local, 'class');
-  return (
-    <RadioGroupPrimitive.Root
-      data-slot="radio-group"
-      class={cn('grid gap-3 w-full', local.class)}
-      {...others}
-    />
-  );
+type RadioGroupProps = Omit<ComponentProps<typeof RadioPrimitive.RadioGroup>, 'class'> & {
+  class?: string;
 };
-
-type RadioGroupItemProps<T extends ValidComponent = 'div'> =
-  RadioGroupPrimitive.RadioGroupItemProps<T> & {
-    class?: string | undefined;
-    children?: JSX.Element;
-  };
-
-const RadioGroupItem = <T extends ValidComponent = 'div'>(
-  props: PolymorphicProps<T, RadioGroupItemProps<T>>,
-) => {
-  const local = props as RadioGroupItemProps;
-  const others = omit(local, 'class', 'children');
-  return (
-    <RadioGroupPrimitive.Item
-      data-slot="radio-group-item"
-      class="peer flex items-center gap-2"
-      {...others}
-    >
-      <RadioGroupPrimitive.ItemInput class="peer" />
-      <RadioGroupPrimitive.ItemControl
-        class={cn(
-          'border-input dark:bg-input/30 data-checked:bg-primary data-checked:text-primary-foreground dark:data-checked:bg-primary data-checked:border-primary data-invalid:data-checked:border-primary data-invalid:border-destructive peer-focus-visible:border-ring peer-focus-visible:ring-ring/50 data-invalid:ring-destructive/20 dark:data-invalid:ring-destructive/40 dark:data-invalid:border-destructive/50 flex size-4 rounded-full peer-focus-visible:ring-3 data-invalid:ring-3 group/radio-group-item relative aspect-square shrink-0 border outline-none after:absolute after:-inset-x-3 after:-inset-y-2 data-disabled:cursor-not-allowed data-disabled:opacity-50',
-          local.class,
-        )}
-      >
-        <RadioGroupPrimitive.ItemIndicator
-          data-slot="radio-group-indicator"
-          class="flex size-4 items-center justify-center"
-        >
-          <span class="bg-primary-foreground absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full" />
-        </RadioGroupPrimitive.ItemIndicator>
-      </RadioGroupPrimitive.ItemControl>
-      {local.children}
-    </RadioGroupPrimitive.Item>
-  );
+const RadioGroup = (props: RadioGroupProps) => (
+  <RadioPrimitive.RadioGroup {...props} class={cn('grid gap-3 w-full', props.class)} />
+);
+type RadioGroupItemProps = Omit<ComponentProps<typeof RadioPrimitive.Radio>, 'class'> & {
+  class?: string;
 };
-
-type RadioGroupLabelProps<T extends ValidComponent = 'label'> =
-  RadioGroupPrimitive.RadioGroupLabelProps<T> & {
-    class?: string | undefined;
-  };
-
-const RadioGroupItemLabel = <T extends ValidComponent = 'label'>(
-  props: PolymorphicProps<T, RadioGroupLabelProps<T>>,
-) => {
-  const local = props as RadioGroupLabelProps;
-  const others = omit(local, 'class');
-  return (
-    <RadioGroupPrimitive.ItemLabel
-      class={cn(
-        'font-medium text-sm leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70',
-        local.class,
-      )}
-      {...others}
-    />
-  );
-};
-
-export { RadioGroup, RadioGroupItem, RadioGroupItemLabel };
+const RadioGroupItem = (props: RadioGroupItemProps) => (
+  <RadioPrimitive.Radio
+    {...props}
+    class={cn(
+      'flex size-4 rounded-full border-input group-has-[:focus-visible]/field-label:ring-0 group-has-[:focus-visible]/field-label:not-data-checked:border-input focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 aria-invalid:aria-checked:border-primary dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground group-has-[:focus-visible]/field-label:data-checked:border-primary dark:data-checked:bg-primary peer relative aspect-square shrink-0 border outline-none data-disabled:opacity-50',
+      props.class,
+    )}
+  >
+    <RadioPrimitive.RadioIndicator class="flex size-4 items-center justify-center">
+      <span class="absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary-foreground" />
+    </RadioPrimitive.RadioIndicator>
+  </RadioPrimitive.Radio>
+);
+export { RadioGroup, RadioGroupItem, type RadioGroupItemProps, type RadioGroupProps };

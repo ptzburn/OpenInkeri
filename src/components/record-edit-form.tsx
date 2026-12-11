@@ -1065,9 +1065,10 @@ function Choice(props: {
       <FieldLegend variant="label">{props.label}</FieldLegend>
       <input type="hidden" name={props.name} value={value()} />
       <ToggleGroup
-        value={picked()}
-        onChange={(key: string | null) => {
-          if (key !== null) setValue(props.options[Number(key)].value);
+        value={[picked()]}
+        deselectable={false}
+        onValueChange={([key]) => {
+          if (key !== undefined) setValue(props.options[Number(key)].value);
         }}
         variant="outline"
         size="sm"
@@ -1127,20 +1128,24 @@ function Fold(props: {
   children: JSX.Element;
 }) {
   return (
-    <Collapsible forceMount defaultOpen={props.open} class={props.class}>
+    <Collapsible defaultOpen={props.open} class={props.class}>
       <CollapsibleTrigger
-        as={Button}
-        variant="ghost"
-        size={props.large ? 'default' : 'sm'}
-        class={cn('group/trigger -ml-2.5', props.large && 'text-base font-semibold')}
+        render={(part) => (
+          <Button
+            {...part}
+            variant="ghost"
+            size={props.large ? 'default' : 'sm'}
+            class={cn('group/trigger -ml-2.5', props.large && 'text-base font-semibold')}
+          />
+        )}
       >
         {props.title}
         <ChevronIcon
-          class="text-muted-foreground transition-transform group-data-expanded/trigger:rotate-180"
+          class="text-muted-foreground transition-transform group-data-open/trigger:rotate-180"
           aria-hidden="true"
         />
       </CollapsibleTrigger>
-      <CollapsibleContent class="data-closed:hidden">{props.children}</CollapsibleContent>
+      <CollapsibleContent keepMounted>{props.children}</CollapsibleContent>
     </Collapsible>
   );
 }

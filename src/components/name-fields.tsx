@@ -99,7 +99,6 @@ export default function NameFields(props: {
       />
       <input type="hidden" name={field('split')} value={corrected() ? 'manual' : 'auto'} />
       <Collapsible
-        forceMount
         open={open()}
         onOpenChange={setOpen}
         class="text-sm @sm:col-span-2 @3xl:col-span-4"
@@ -142,12 +141,15 @@ export default function NameFields(props: {
           <span class="flex items-center gap-0.5 text-xs underline-offset-4 group-hover/trigger:underline">
             {m.record_edit_split_correct()}
             <ChevronIcon
-              class="size-3.5 transition-transform group-data-expanded/trigger:rotate-180"
+              class="size-3.5 transition-transform group-data-open/trigger:rotate-180"
               aria-hidden="true"
             />
           </span>
         </CollapsibleTrigger>
-        <CollapsibleContent class="mt-3 grid grid-cols-[auto_1fr_1fr] items-start gap-x-3 gap-y-2 data-closed:hidden">
+        <CollapsibleContent
+          keepMounted
+          class="mt-3 grid grid-cols-[auto_1fr_1fr] items-start gap-x-3 gap-y-2"
+        >
           <span />
           <span class="text-xs text-muted-foreground">{m.record_edit_part_ru()}</span>
           <span class="text-xs text-muted-foreground">{latinLabel()}</span>

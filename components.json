@@ -1,23 +1,17 @@
 {
-  "$schema": "https://shadcn-solidjs.com/schema.json",
+  "$schema": "https://solid-ui.com/schema.json",
   "style": "vega",
-  "tsx": true,
+  "preset": "bIkf1RQ",
   "tailwind": {
-    "config": "",
-    "css": "src/app.css",
-    "baseColor": "neutral",
-    "cssVariables": true,
-    "prefix": ""
+    "css": "src/app.css"
   },
-  "iconLibrary": "ri",
+  "menuColor": "default",
+  "menuAccent": "subtle",
   "aliases": {
     "components": "~/components",
-    "utils": "~/lib/utils",
     "ui": "~/components/ui",
     "lib": "~/lib",
+    "utils": "~/lib/utils",
     "hooks": "~/lib/hooks"
-  },
-  "registries": {
-    "@shadcn-solidjs": "https://shadcn-solidjs.com/r/styles/vega/icons/ri/{name}.json"
   }
 }

@@ -3,6 +3,7 @@ import { expectNoSilentHolds } from '@solidjs/diagnostics';
 import { captureArtifact } from '~/testing/capture';
 import '@solidjs/diagnostics/vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@solidjs/testing-library';
+import { findAlert, findToasts, queryToasts } from '~/testing/queries';
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test';
 
 import type { FormError } from '~/lib/form-error';
@@ -348,12 +349,10 @@ describe('/ (the localities over the map)', () => {
   });
 });
 
-// Opens a row's menu (a dropdown, in a portal) and hands it over. A mouse
-// opens it on pointerdown, which jsdom (with no PointerEvent) sends as a
-// mouse event.
+// Opens a row's menu (a dropdown) and hands it over.
 async function openRowMenu(row: HTMLElement) {
   const trigger = within(row).getByRole('button', { name: 'Actions' });
-  fireEvent(trigger, new MouseEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+  fireEvent.click(trigger);
   // This row's: another's may still be closing.
   return waitFor(() => {
     const menu = document.querySelector(`[role=menu][aria-labelledby="${trigger.id}"]`);
@@ -367,18 +366,11 @@ async function editItem(name: string) {
   const menu = await openRowMenu(trigger.closest('[data-row]') as HTMLElement);
   return within(menu).getByRole('menuitem', { name });
 }
-// Follows a menu's link as a mouse does: the item is picked as the button
-// lets go (the menu closes), then the click follows it.
-const follow = (item: HTMLElement) => {
-  fireEvent(item, new MouseEvent('pointerup', { bubbles: true, cancelable: true, button: 0 }));
-  fireEvent.click(item);
-};
-// Picks a menu's item, as the mouse's button let go over it does.
+// Follows a menu's link: the click picks it (the menu closes) and follows it.
+const follow = (item: HTMLElement) => fireEvent.click(item);
+// Picks a menu's item.
 const pickMenuItem = (menu: HTMLElement, name: string) =>
-  fireEvent(
-    within(menu).getByRole('menuitem', { name }),
-    new MouseEvent('pointerup', { bubbles: true, cancelable: true, button: 0 }),
-  );
+  fireEvent.click(within(menu).getByRole('menuitem', { name }));
 
 describe("a list row's menu", () => {
   test('admins edit or delete a locality from its row; the delete returns to the list as it was', async () => {
@@ -402,10 +394,7 @@ describe("a list row's menu", () => {
     expect(deleted.get('version')).toBe('3');
     expect(deleted.get('confirm')).toBe('on');
     expect(deleted.get('returnQ')).toBe('горк');
-    // The status region is there from the start: wait for the toast in it.
-    await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('Locality Gorkka deleted.'),
-    );
+    expect(await findToasts()).toHaveTextContent('Locality Gorkka deleted.');
   });
 
   test('a parish still in use says so in its confirmation, which then only cancels', async () => {
@@ -531,7 +520,7 @@ describe('editing a village', () => {
     expect(saved.get('version')).toBe('3');
     expect(saved.get('spellings')).toBe('Бедная Горка\nГорки\nГоркка');
     // The list it lands on says so (English shows the Finnish name).
-    expect(await screen.findByRole('status')).toHaveTextContent('Locality Gorkka saved.');
+    expect(await findToasts()).toHaveTextContent('Locality Gorkka saved.');
   });
 
   test('a refused save stays, says why and marks the fields', async () => {
@@ -542,10 +531,10 @@ describe('editing a village', () => {
     const form = await openGorki();
     fireEvent.submit(form);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Check the marked fields.');
+    expect(await findAlert()).toHaveTextContent('Check the marked fields.');
     expect(window.location.pathname).toBe('/places/villages/1/edit');
     // No toast.
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(queryToasts()).toBeNull();
     expect(field('nameFi')).toHaveAttribute('aria-invalid', 'true');
     expect(field('nameRu')).not.toHaveAttribute('aria-invalid');
     // The coordinates have no field to mark: their reason shows under the map.
@@ -578,7 +567,7 @@ describe('editing a village', () => {
     expect(deleted.get('confirm')).toBe('on');
     expect(deleted.get('returnQ')).toBe('горк');
     // English shows the Finnish name.
-    expect(await screen.findByRole('status')).toHaveTextContent('Locality Gorkka deleted.');
+    expect(await findToasts()).toHaveTextContent('Locality Gorkka deleted.');
   });
 
   test('a new locality has nothing to delete', async () => {
@@ -605,7 +594,7 @@ describe('editing a village', () => {
     expect(places.saved[0].get('id')).toBe('');
     expect(places.saved[0].get('nameRu')).toBe('Серебетта');
     // No Finnish name, so English shows the Russian one.
-    expect(await screen.findByRole('status')).toHaveTextContent('Locality Серебетта added.');
+    expect(await findToasts()).toHaveTextContent('Locality Серебетта added.');
   });
 
   test('a required field is marked with an asterisk, hidden from screen readers', async () => {
@@ -851,7 +840,7 @@ describe('/places/parishes', () => {
     expect(saved.get('churchPlaceId')).toBe('2');
     expect(saved.get('churchMove')).toBe('on');
     // The list it lands on says so (English shows the Finnish name).
-    expect(await screen.findByRole('status')).toHaveTextContent('Parish Hevaa saved.');
+    expect(await findToasts()).toHaveTextContent('Parish Hevaa saved.');
   });
 
   test('a new parish is confirmed with a toast, named as typed', async () => {
@@ -866,7 +855,7 @@ describe('/places/parishes', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/places/parishes'));
     expect(parishes.saved[0].get('id')).toBe('');
     // English shows the Finnish name.
-    expect(await screen.findByRole('status')).toHaveTextContent('Parish Testi added.');
+    expect(await findToasts()).toHaveTextContent('Parish Testi added.');
   });
 
   test('a church locality not known yet is added with the parish', async () => {
@@ -1053,7 +1042,7 @@ describe('/places/parishes', () => {
     expect(deleted.get('version')).toBe('2');
     expect(deleted.get('confirm')).toBe('on');
     // The list it lands on says so (English shows the Finnish name).
-    expect(await screen.findByRole('status')).toHaveTextContent('Parish Hevaa deleted.');
+    expect(await findToasts()).toHaveTextContent('Parish Hevaa deleted.');
   });
 
   test('a refused delete says why and stays on the page', async () => {
@@ -1065,10 +1054,10 @@ describe('/places/parishes', () => {
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete parish' }),
     );
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('villages (1) or sources (1)');
+    expect(await findAlert()).toHaveTextContent('villages (1) or sources (1)');
     expect(window.location.pathname).toBe('/places/parishes/5/edit');
     // No toast.
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(queryToasts()).toBeNull();
   });
 
   test('a parish that villages and sources belong to says so and cannot be deleted', async () => {
@@ -1249,7 +1238,7 @@ describe('reactivity', () => {
     await waitFor(() => expect(field('nameRu')).toHaveValue('Горки'));
     await capture('village-save-refused', async () => {
       fireEvent.submit(document.querySelector('main form') as HTMLFormElement);
-      await screen.findByRole('alert');
+      await findAlert();
     });
   });
 
@@ -1263,7 +1252,7 @@ describe('reactivity', () => {
     });
     await capture('parish-delete-refused', async () => {
       fireEvent.click(confirm);
-      await screen.findByRole('alert');
+      await findAlert();
     });
   });
 

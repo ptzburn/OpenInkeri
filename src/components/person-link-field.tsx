@@ -5,7 +5,8 @@ import { createDebounced } from '~/components/debounce';
 import { Button } from '~/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '~/components/ui/collapsible';
 import { Input } from '~/components/ui/input';
-import { RadioGroup, RadioGroupItem, RadioGroupItemLabel } from '~/components/ui/radio-group';
+import { Label } from '~/components/ui/label';
+import { RadioGroup, RadioGroupItem } from '~/components/ui/radio-group';
 import { Spinner } from '~/components/ui/spinner';
 import { getPeople } from '~/data/people';
 import type { QueryData } from '~/lib/query-data';
@@ -37,29 +38,33 @@ export default function PersonLinkField(props: { prefix: string }) {
   );
 
   return (
-    <Collapsible forceMount class="text-sm @sm:col-span-2 @3xl:col-span-4">
-      <CollapsibleTrigger as={Button} variant="ghost" size="sm" class="group/trigger -ml-2.5">
+    <Collapsible class="text-sm @sm:col-span-2 @3xl:col-span-4">
+      <CollapsibleTrigger
+        render={(part) => (
+          <Button {...part} variant="ghost" size="sm" class="group/trigger -ml-2.5" />
+        )}
+      >
         {m.record_edit_link_person()}
         <ChevronIcon
-          class="text-muted-foreground transition-transform group-data-expanded/trigger:rotate-180"
+          class="text-muted-foreground transition-transform group-data-open/trigger:rotate-180"
           aria-hidden="true"
         />
       </CollapsibleTrigger>
-      <CollapsibleContent class="flex flex-col gap-3 pt-2 data-closed:hidden">
+      <CollapsibleContent keepMounted class="flex flex-col gap-3 pt-2">
         <RadioGroup
           name={name()}
           defaultValue=""
           aria-label={m.record_edit_link_person()}
           class="gap-2.5"
         >
-          <RadioGroupItem value="">
-            <RadioGroupItemLabel class="font-normal">
-              {m.record_edit_person_none()}
-            </RadioGroupItemLabel>
-          </RadioGroupItem>
-          <RadioGroupItem value="new">
-            <RadioGroupItemLabel class="font-normal">{m.link_new()}</RadioGroupItemLabel>
-          </RadioGroupItem>
+          <Label class="font-normal">
+            <RadioGroupItem value="" />
+            {m.record_edit_person_none()}
+          </Label>
+          <Label class="font-normal">
+            <RadioGroupItem value="new" />
+            {m.link_new()}
+          </Label>
           <Input
             type="search"
             aria-label={m.people_search_label()}
@@ -80,8 +85,9 @@ export default function PersonLinkField(props: { prefix: string }) {
               >
                 <For each={found()?.people ?? []}>
                   {(row) => (
-                    <RadioGroupItem value={String(row.id)}>
-                      <RadioGroupItemLabel class="flex flex-wrap items-baseline gap-x-2 gap-y-1 leading-snug font-normal">
+                    <Label class="items-start font-normal">
+                      <RadioGroupItem value={String(row.id)} />
+                      <span class="flex flex-wrap items-baseline gap-x-2 gap-y-1 leading-snug">
                         <span class="font-medium">{localName(row.name)}</span>
                         <span class="text-muted-foreground tabular-nums">
                           {lifespan(row.birthDate, row.deathDate)}
@@ -89,8 +95,8 @@ export default function PersonLinkField(props: { prefix: string }) {
                         <span class="text-muted-foreground">
                           {m.people_col_mentions()}: {row.mentions}
                         </span>
-                      </RadioGroupItemLabel>
-                    </RadioGroupItem>
+                      </span>
+                    </Label>
                   )}
                 </For>
               </Show>

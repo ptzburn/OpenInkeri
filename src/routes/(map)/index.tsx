@@ -167,8 +167,7 @@ export default function Villages() {
               <Badge variant="secondary" class="h-6 gap-0.5 self-start pr-0.5">
                 {m.villages_parish_filter({ parish: parishName() })}
                 <Button
-                  as="a"
-                  href={paths({ q: search.q })}
+                  render={(part) => <a {...part} href={paths({ q: search.q })} />}
                   variant="ghost"
                   size="icon-xs"
                   class="size-5 rounded-full"
@@ -228,19 +227,19 @@ export default function Villages() {
 
         {/* For admins: the spellings to add to a village, so their records link. */}
         <Show when={canEdit() && list()?.unlinked.length}>
-          {/* Folded until opened; forceMount keeps the spellings in the page. */}
-          <Collapsible forceMount class="group/unlinked shrink-0 rounded-lg border bg-background">
+          {/* Folded until opened; keepMounted keeps the spellings in the page. */}
+          <Collapsible class="group/unlinked shrink-0 rounded-lg border bg-background">
             <CollapsibleTrigger class="flex w-full items-center gap-2 rounded-lg px-4 py-3 text-left text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
               {m.villages_unlinked_title()}
               <Badge variant="secondary">
                 {list()?.unlinked.reduce((sum, u) => sum + u.records, 0)}
               </Badge>
               <ChevronIcon
-                class="ml-auto size-4 text-muted-foreground transition-transform group-data-expanded/unlinked:rotate-180"
+                class="ml-auto size-4 text-muted-foreground transition-transform group-data-open/unlinked:rotate-180"
                 aria-hidden="true"
               />
             </CollapsibleTrigger>
-            <CollapsibleContent class="flex flex-col gap-3 px-4 pb-4 text-sm data-closed:hidden">
+            <CollapsibleContent keepMounted class="flex flex-col gap-3 px-4 pb-4 text-sm">
               <p class="text-muted-foreground">{m.villages_unlinked_hint()}</p>
               <ul class="flex flex-wrap gap-2">
                 {/* Keyed by text: a reload after a save returns new objects. */}

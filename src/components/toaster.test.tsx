@@ -23,13 +23,13 @@ function renderToaster() {
       <Trigger />
     </ToastProvider>
   ));
-  // shadcn's toasts (Kobalte's toaster) list in a region of their own, in a portal.
-  return screen.getByRole('region');
+  // Solid UI's toasts list in a region of their own (a landmark while it has any).
+  return document.querySelector<HTMLElement>('[data-slot="toast-region"]')!;
 }
 
 afterEach(() => {
-  // The toasts' queue is the module's (Kobalte's toaster), not the provider's.
-  toast.clear();
+  // The toasts' queue is the module's (UI SDK's toaster), not the provider's.
+  toast.dismiss();
   cleanup();
   vi.useRealTimers();
 });

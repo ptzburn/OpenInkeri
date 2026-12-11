@@ -54,7 +54,7 @@ export default function Breadcrumbs() {
       />
       <Breadcrumb
         aria-label={m.breadcrumbs_label()}
-        class={['min-w-0', { hidden: !crumbs().length }]}
+        class={cn('min-w-0', !crumbs().length && 'hidden')}
       >
         <BreadcrumbList class="flex-nowrap">
           <BreadcrumbItem class="hidden md:block">

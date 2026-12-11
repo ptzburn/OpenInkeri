@@ -2,6 +2,7 @@ import { flush } from 'solid-js';
 import { captureArtifact } from '~/testing/capture';
 import '@solidjs/diagnostics/vitest';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@solidjs/testing-library';
+import { findAlert, getAlert, queryAlert } from '~/testing/queries';
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test';
 
 import type { GazetteerHit } from '~/lib/gazetteer';
@@ -177,7 +178,7 @@ describe('PlaceSearch', () => {
     gazetteer.fails = true;
     const { input, options } = renderSearch();
     fireEvent.input(input, { target: { value: 'горк' } });
-    const alert = await screen.findByRole('alert');
+    const alert = await findAlert();
     expect(alert).toHaveTextContent('The search did not answer.');
     expect(screen.queryByRole('listbox')).toBeNull();
     // The keys have no rows to move on, and don't throw.
@@ -188,7 +189,7 @@ describe('PlaceSearch', () => {
     gazetteer.fails = false;
     fireEvent.input(input, { target: { value: 'горки' } });
     await screen.findByRole('listbox');
-    expect(screen.queryByRole('alert')).toBeNull();
+    expect(queryAlert()).toBeNull();
     expect(options()).toHaveLength(1);
   });
 
@@ -198,8 +199,8 @@ describe('PlaceSearch', () => {
     fireEvent.input(input, { target: { value: 'горк' } });
     await screen.findByRole('listbox');
     fireEvent.click(await screen.findByRole('button', { name: 'Search the whole map' }));
-    await screen.findByRole('alert');
-    expect(screen.getByRole('alert')).toHaveTextContent('The map search did not answer.');
+    await findAlert();
+    expect(getAlert()).toHaveTextContent('The map search did not answer.');
     expect(options()).toHaveLength(1);
   });
 });

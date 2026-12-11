@@ -60,7 +60,7 @@ export default function SearchBox(props: {
           type="search"
           name="q"
           ref={(el: HTMLInputElement) => (input = el)}
-          value={initial}
+          defaultValue={initial}
           placeholder={props.placeholder}
           aria-label={props.label}
           onInput={(event) => typing.call(event.currentTarget.value)}

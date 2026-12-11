@@ -45,7 +45,11 @@ export function CountBadge(props: { count: number | undefined }) {
 /** The list's Add button, at the header's right (unless `class` places it), for those who may add. */
 export function AddLink(props: { href: string; label: string; class?: string }) {
   return (
-    <Button as="a" href={props.href} size="sm" class={cn(props.class ?? 'ml-auto')}>
+    <Button
+      render={(part) => <a {...part} href={props.href} />}
+      size="sm"
+      class={cn(props.class ?? 'ml-auto')}
+    >
       <AddIcon aria-hidden="true" />
       {props.label}
     </Button>

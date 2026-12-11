@@ -1,24 +1,27 @@
-import type { PolymorphicProps } from '@kobalte/core/polymorphic';
-import { Polymorphic } from '@kobalte/core/polymorphic';
-import type * as SeparatorPrimitive from '@kobalte/core/separator';
-import type { ComponentProps, ValidComponent } from '@solidjs/web';
-import { cn } from '~/lib/utils';
-import type { VariantProps } from 'class-variance-authority';
-import { cva } from 'class-variance-authority';
-import type { Component } from 'solid-js';
-import { merge, omit } from 'solid-js';
+import { dynamic, type ComponentProps, type ValidComponent } from '@solidjs/web';
+import { cva, type VariantProps } from 'class-variance-authority';
+import { isStatic, omit } from 'solid-js';
 
-import { Separator } from './separator.tsx';
+import { cn } from '~/lib/utils';
+import { Separator } from '~/components/ui/separator';
 
 const buttonGroupVariants = cva(
-  "has-[>[data-slot=button-group]]:gap-2 has-[select[aria-hidden=true]:last-child]:[&>[data-slot=select-trigger]:last-of-type]:rounded-r-md group/button-group flex w-fit items-stretch *:focus-visible:relative *:focus-visible:z-10 [&>*>[data-slot=select-trigger]:not([class*='w-'])]:w-fit [&>input]:flex-1",
+  "has-[>[data-slot=button-group]]:gap-2 has-[select[aria-hidden=true]:last-child]:[&>[data-slot=select-trigger]:last-of-type]:rounded-r-md flex w-fit items-stretch *:focus-visible:relative *:focus-visible:z-10 [&>[data-slot=select-trigger]:not([class*='w-'])]:w-fit [&>input]:flex-1",
   {
     variants: {
       orientation: {
-        horizontal:
-          '[&>[data-slot]:not(:has(~[data-slot]))]:rounded-r-md! [&>*:not(:first-child)]:rounded-l-none [&>*:not(:first-child)]:border-l-0 [&>*:not(:last-child)]:rounded-r-none [&>*:not(:first-child)>[data-slot=select-trigger]]:rounded-l-none [&>*:not(:first-child)>[data-slot=select-trigger]]:border-l-0 [&>*:not(:last-child)>[data-slot=select-trigger]]:rounded-r-none',
-        vertical:
-          '[&>[data-slot]:not(:has(~[data-slot]))]:rounded-b-md! flex-col [&>*:not(:first-child)]:rounded-t-none [&>*:not(:first-child)]:border-t-0 [&>*:not(:last-child)]:rounded-b-none [&>*:not(:first-child)>[data-slot=select-trigger]]:rounded-t-none [&>*:not(:first-child)>[data-slot=select-trigger]]:border-t-0 [&>*:not(:last-child)>[data-slot=select-trigger]]:rounded-b-none',
+        horizontal: [
+          '[&>[data-slot]:not([aria-hidden=true],[type=hidden],[popover],[data-presentation]):not(:has(~[data-slot]:not([aria-hidden=true],[type=hidden],[popover],[data-presentation])))]:rounded-r-md!',
+          '[&>[data-slot]:not([popover],[data-presentation])]:rounded-r-none',
+          '[&>[data-slot]:not([aria-hidden=true],[type=hidden],[popover],[data-presentation])~[data-slot]:not([aria-hidden=true],[type=hidden],[popover],[data-presentation])]:rounded-l-none',
+          '[&>[data-slot]:not([aria-hidden=true],[type=hidden],[popover],[data-presentation])~[data-slot]:not([aria-hidden=true],[type=hidden],[popover],[data-presentation])]:border-l-0',
+        ],
+        vertical: [
+          '[&>[data-slot]:not([aria-hidden=true],[type=hidden],[popover],[data-presentation]):not(:has(~[data-slot]:not([aria-hidden=true],[type=hidden],[popover],[data-presentation])))]:rounded-b-md! flex-col',
+          '[&>[data-slot]:not([popover],[data-presentation])]:rounded-b-none',
+          '[&>[data-slot]:not([aria-hidden=true],[type=hidden],[popover],[data-presentation])~[data-slot]:not([aria-hidden=true],[type=hidden],[popover],[data-presentation])]:rounded-t-none',
+          '[&>[data-slot]:not([aria-hidden=true],[type=hidden],[popover],[data-presentation])~[data-slot]:not([aria-hidden=true],[type=hidden],[popover],[data-presentation])]:border-t-0',
+        ],
       },
     },
     defaultVariants: {
@@ -29,54 +32,54 @@ const buttonGroupVariants = cva(
 
 type ButtonGroupProps = ComponentProps<'div'> & VariantProps<typeof buttonGroupVariants>;
 
-const ButtonGroup: Component<ButtonGroupProps> = (props) => {
+const ButtonGroup = (props: ButtonGroupProps) => {
   const others = omit(props, 'class', 'orientation');
   return (
     <div
-      role="group"
-      data-slot="button-group"
-      data-orientation={props.orientation ?? 'horizontal'}
       class={cn(buttonGroupVariants({ orientation: props.orientation }), props.class)}
+      data-orientation={props.orientation}
+      data-slot="button-group"
+      role="group"
       {...others}
     />
   );
 };
 
-type ButtonGroupTextProps = { class?: string | undefined };
+type ButtonGroupTextProps<T extends ValidComponent = 'div'> = {
+  as?: T;
+  class?: string | undefined;
+} & Omit<ComponentProps<T>, 'as' | 'class'>;
 
-const ButtonGroupText = <T extends ValidComponent = 'div'>(
-  props: PolymorphicProps<T, ButtonGroupTextProps>,
-) => {
-  const local = props as ButtonGroupTextProps;
-  const others = omit(local, 'class');
+const ButtonGroupText = <T extends ValidComponent = 'div'>(rawProps: ButtonGroupTextProps<T>) => {
+  const props = rawProps as ButtonGroupTextProps;
+  const others = omit(props, 'as', 'class');
+  const Comp = dynamic(() => props.as ?? 'div', {
+    static: isStatic(props, 'as'),
+  });
   return (
-    <Polymorphic
-      as="div"
+    <Comp
+      data-slot="button-group-text"
       class={cn(
-        "bg-muted gap-2 rounded-md border px-2.5 text-sm font-medium shadow-xs [&_svg:not([class*='size-'])]:size-4 flex items-center [&_svg]:pointer-events-none",
-        local.class,
+        "gap-2 rounded-md border bg-muted px-2.5 text-sm font-medium shadow-xs [&_svg:not([class*='size-'])]:size-4 flex items-center [&_svg]:pointer-events-none",
+        props.class,
       )}
       {...others}
     />
   );
 };
 
-type ButtonGroupSeparatorProps<T extends ValidComponent = 'div'> =
-  SeparatorPrimitive.SeparatorRootProps<T> & { class?: string | undefined };
+type ButtonGroupSeparatorProps = ComponentProps<typeof Separator>;
 
-const ButtonGroupSeparator = <T extends ValidComponent = 'div'>(
-  rawProps: PolymorphicProps<T, ButtonGroupSeparatorProps<T>>,
-) => {
-  const props = merge({ orientation: 'vertical' as const }, rawProps as ButtonGroupSeparatorProps);
+const ButtonGroupSeparator = (props: ButtonGroupSeparatorProps) => {
   const others = omit(props, 'class', 'orientation');
   return (
     <Separator
-      data-slot="button-group-separator"
-      orientation={props.orientation}
       class={cn(
-        'relative self-stretch bg-input data-[orientation=horizontal]:mx-px data-[orientation=vertical]:my-px data-[orientation=vertical]:h-auto data-[orientation=horizontal]:w-auto',
+        'bg-input relative self-stretch data-[orientation=horizontal]:mx-px data-[orientation=horizontal]:w-auto data-[orientation=vertical]:my-px data-[orientation=vertical]:h-auto',
         props.class,
       )}
+      data-slot="button-group-separator"
+      orientation={props.orientation ?? 'vertical'}
       {...others}
     />
   );

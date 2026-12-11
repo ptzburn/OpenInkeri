@@ -2,6 +2,7 @@ import { flush } from 'solid-js';
 import { captureArtifact } from '~/testing/capture';
 import '@solidjs/diagnostics/vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@solidjs/testing-library';
+import { findAlert } from '~/testing/queries';
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test';
 
 import type { FormError } from '~/lib/form-error';
@@ -327,7 +328,7 @@ describe('editing a person', () => {
     expect(name).toHaveValue('Мария Иванова');
     fireEvent.input(name, { target: { value: '' } });
     fireEvent.submit(document.querySelector('main form') as HTMLFormElement);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Check the marked fields.');
+    expect(await findAlert()).toHaveTextContent('Check the marked fields.');
     expect(name).toHaveAttribute('aria-invalid', 'true');
     expect(name.nextElementSibling).toHaveTextContent('Give a name in Russian or in Finnish.');
     expect(name).toHaveValue('');
@@ -377,7 +378,7 @@ describe('linking a mention', () => {
     renderAt('/people/link/30');
     const row = (await screen.findByRole('link', { name: 'Maria Juhontytär' })).closest('tr')!;
     fireEvent.click(within(row).getByRole('button', { name: 'Link' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    expect(await findAlert()).toHaveTextContent(
       'This person is already mentioned in the same record.',
     );
     expect(window.location.pathname).toBe('/people/link/30');
