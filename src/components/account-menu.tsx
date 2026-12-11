@@ -66,12 +66,13 @@ export default function AccountMenu() {
                 <form ref={(el) => (signOutForm = el)} action={signOut} method="post" hidden />
                 <ResponsiveMenu
                   label={m.account_title()}
-                  triggerAs={SidebarMenuButton}
-                  triggerProps={{
-                    size: 'lg',
-                    class:
-                      'data-expanded:bg-sidebar-accent data-expanded:text-sidebar-accent-foreground',
-                  }}
+                  renderTrigger={(part) => (
+                    <SidebarMenuButton
+                      {...part}
+                      size="lg"
+                      class="data-open:bg-sidebar-accent data-open:text-sidebar-accent-foreground"
+                    />
+                  )}
                   icon={
                     <>
                       {card()}

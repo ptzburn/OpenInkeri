@@ -2,6 +2,7 @@ import { flush } from 'solid-js';
 import { captureArtifact } from '~/testing/capture';
 import '@solidjs/diagnostics/vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@solidjs/testing-library';
+import { findAlert, findToasts } from '~/testing/queries';
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test';
 
 import type { FormError } from '~/lib/form-error';
@@ -283,9 +284,7 @@ describe('/sources', () => {
     const [saved] = sources.saved;
     expect(saved.get('kind')).toBe('marriages');
     expect(saved.get('yearFrom')).toBe('1920');
-    expect(await screen.findByRole('status')).toHaveTextContent(
-      'Source “Губаницы: венчания 1920-х” added.',
-    );
+    expect(await findToasts()).toHaveTextContent('Source “Губаницы: венчания 1920-х” added.');
   });
 
   test('the parish is typed by name; one not known yet is added with the source', async () => {
@@ -340,7 +339,7 @@ describe('/sources', () => {
     expect(field('yearFrom')!.nextElementSibling).toHaveClass('hidden');
     fireEvent.submit(document.querySelector('main form') as HTMLFormElement);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Check the marked fields.');
+    expect(await findAlert()).toHaveTextContent('Check the marked fields.');
     expect(window.location.pathname).toBe('/sources/5/edit');
     expect(field('yearTo')).toHaveAttribute('aria-invalid', 'true');
     expect(field('yearTo')!.nextElementSibling).toHaveTextContent(
@@ -380,7 +379,7 @@ describe('/sources', () => {
     );
     await waitFor(() => expect(window.location.pathname).toBe('/sources'));
     expect(sources.deleted[0].get('id')).toBe('5');
-    expect(await screen.findByRole('status')).toHaveTextContent(
+    expect(await findToasts()).toHaveTextContent(
       'Source “Туутари и Хиетамяки: налогоплательщики 1696” deleted.',
     );
   });
@@ -799,6 +798,6 @@ describe('/sources/:id', () => {
     expect(removed.get('confirm')).toBe('on');
     // A page has no version: the photo's key stands for it.
     expect(removed.has('version')).toBe(false);
-    expect(await screen.findByRole('status')).toHaveTextContent('Photo removed.');
+    expect(await findToasts()).toHaveTextContent('Photo removed.');
   });
 });

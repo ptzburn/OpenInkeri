@@ -1,112 +1,166 @@
-import type { PolymorphicProps } from '@kobalte/core/polymorphic';
-import { Polymorphic } from '@kobalte/core/polymorphic';
-import type { ComponentProps, ValidComponent } from '@solidjs/web';
+// Inline SVG icons from Lucide (https://lucide.dev), ISC License, Copyright (c) Lucide Icons and Contributors.
+import { dynamic, type ComponentProps, type ValidComponent, type JSX } from '@solidjs/web';
+import { isStatic, createContext, omit, useContext, type Accessor } from 'solid-js';
+
 import { cn } from '~/lib/utils';
-import IconArrowRightSLine from '~icons/ri/arrow-right-s-line';
-import IconMoreLine from '~icons/ri/more-line';
-import type { Component } from 'solid-js';
 
-import { children, omit, Show } from 'solid-js';
+type PolymorphicProps<T extends ValidComponent, P> = Omit<P, 'as' | 'class' | 'children'> &
+  Omit<ComponentProps<T>, keyof P | 'as' | 'class' | 'children' | 'onChange'> & {
+    as?: T;
+    class?: string | undefined;
+    children?: JSX.Element;
+  };
 
-const Breadcrumb: Component<ComponentProps<'nav'>> = (props) => {
-  const others = omit(props, 'class');
-  return <nav aria-label="breadcrumb" data-slot="breadcrumb" class={cn(props.class)} {...others} />;
-};
+const SeparatorContext = createContext<Accessor<JSX.Element>>();
 
-const BreadcrumbList: Component<ComponentProps<'ol'>> = (props) => {
-  const others = omit(props, 'class');
+type BreadcrumbProps<T extends ValidComponent = 'nav'> = PolymorphicProps<
+  T,
+  ComponentProps<'nav'> & { separator?: ComponentProps<'span'>['children'] }
+> &
+  Pick<ComponentProps<T>, 'class'>;
+
+const Breadcrumb = <T extends ValidComponent = 'nav'>(props: BreadcrumbProps<T>) => {
+  const others = omit(props as BreadcrumbProps, 'class', 'as', 'separator');
+  const separator = () => props.separator;
+  const Comp = dynamic(() => props.as ?? 'nav', {
+    static: isStatic(props, 'as'),
+  });
   return (
-    <ol
-      data-slot="breadcrumb-list"
-      class={cn(
-        'text-muted-foreground gap-1.5 text-sm sm:gap-2.5 wrap-break-word flex flex-wrap items-center',
-        props.class,
-      )}
-      {...others}
-    />
+    <SeparatorContext value={separator}>
+      <Comp
+        aria-label="breadcrumb"
+        class={cn('', props.class)}
+        data-slot="breadcrumb"
+        {...others}
+      />
+    </SeparatorContext>
   );
 };
 
-const BreadcrumbItem: Component<ComponentProps<'li'>> = (props) => {
-  const others = omit(props, 'class');
-  return (
-    <li
-      data-slot="breadcrumb-item"
-      class={cn('gap-1.5 inline-flex items-center', props.class)}
-      {...others}
-    />
-  );
-};
+type BreadcrumbListProps = ComponentProps<'ol'>;
 
-type BreadcrumbLinkProps<_T extends ValidComponent = 'a'> = ComponentProps<'a'> & {
-  class?: string | undefined;
-};
+const BreadcrumbList = (props: BreadcrumbListProps) => (
+  <ol
+    data-slot="breadcrumb-list"
+    {...props}
+    class={cn(
+      'gap-1.5 text-sm text-muted-foreground sm:gap-2.5 flex flex-wrap items-center wrap-break-word',
+      props.class,
+    )}
+  />
+);
 
-const BreadcrumbLink = <T extends ValidComponent = 'a'>(
-  props: PolymorphicProps<T, BreadcrumbLinkProps<T>>,
-) => {
-  const local = props as BreadcrumbLinkProps;
-  const others = omit(local, 'class');
+type BreadcrumbItemProps = ComponentProps<'li'>;
+
+const BreadcrumbItem = (props: BreadcrumbItemProps) => (
+  <li
+    data-slot="breadcrumb-item"
+    {...props}
+    class={cn('gap-1.5 inline-flex items-center', props.class)}
+  />
+);
+
+type BreadcrumbLinkProps<T extends ValidComponent = 'a'> = PolymorphicProps<
+  T,
+  ComponentProps<'a'>
+> &
+  Pick<ComponentProps<T>, 'class'>;
+
+const BreadcrumbLink = <T extends ValidComponent = 'a'>(props: BreadcrumbLinkProps<T>) => {
+  const others = omit(props as BreadcrumbLinkProps, 'class', 'as');
+  const Comp = dynamic(() => props.as ?? 'a', { static: isStatic(props, 'as') });
   return (
-    <Polymorphic
-      as="a"
+    <Comp
+      class={cn('transition-colors hover:text-foreground', props.class)}
       data-slot="breadcrumb-link"
-      class={cn('hover:text-foreground transition-colors', local.class)}
       {...others}
     />
   );
 };
 
-const BreadcrumbPage: Component<ComponentProps<'span'>> = (props) => {
-  const others = omit(props, 'class');
+type BreadcrumbPageProps = ComponentProps<'span'>;
+
+const BreadcrumbPage = (props: BreadcrumbPageProps) => (
+  <span
+    aria-current="page"
+    aria-disabled="true"
+    data-slot="breadcrumb-page"
+    role="link"
+    {...props}
+    class={cn('font-normal text-foreground', props.class)}
+  />
+);
+
+type BreadcrumbSeparatorProps<T extends ValidComponent = 'span'> = PolymorphicProps<
+  T,
+  ComponentProps<'span'>
+> &
+  Pick<ComponentProps<T>, 'class'>;
+
+const BreadcrumbSeparator = <T extends ValidComponent = 'span'>(
+  props: BreadcrumbSeparatorProps<T>,
+) => {
+  const others = omit(props as BreadcrumbSeparatorProps, 'class', 'as');
+  const separator = useContext(SeparatorContext);
+  const Comp = dynamic(() => props.as ?? 'span', {
+    static: isStatic(props, 'as'),
+  });
   return (
-    <span
-      data-slot="breadcrumb-page"
-      role="link"
-      aria-disabled="true"
-      aria-current="page"
-      class={cn('text-foreground font-normal', props.class)}
-      {...others}
-    />
-  );
-};
-
-const BreadcrumbSeparator: Component<ComponentProps<'li'>> = (props) => {
-  const others = omit(props, 'class', 'children');
-
-  const resolvedChildren = children(() => props.children);
-  const hasChildren = () => resolvedChildren.toArray().length !== 0;
-
-  return (
-    <li
-      data-slot="breadcrumb-separator"
-      role="presentation"
+    <Comp
       aria-hidden="true"
       class={cn('[&>svg]:size-3.5', props.class)}
+      data-slot="breadcrumb-separator"
+      role="presentation"
       {...others}
     >
-      <Show when={!hasChildren()} fallback={resolvedChildren()}>
-        <IconArrowRightSLine class="cn-rtl-flip" />
-      </Show>
-    </li>
+      {props.children ?? separator?.() ?? (
+        <svg
+          width="24"
+          height="24"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+          class=""
+        >
+          <path d="m9 18 6-6-6-6" />
+        </svg>
+      )}
+    </Comp>
   );
 };
 
-const BreadcrumbEllipsis: Component<ComponentProps<'span'>> = (props) => {
-  const others = omit(props, 'class');
-  return (
-    <span
-      data-slot="breadcrumb-ellipsis"
-      role="presentation"
+type BreadcrumbEllipsisProps = ComponentProps<'span'>;
+
+const BreadcrumbEllipsis = (props: BreadcrumbEllipsisProps) => (
+  <span
+    aria-hidden="true"
+    data-slot="breadcrumb-ellipsis"
+    role="presentation"
+    {...props}
+    class={cn('size-5 [&>svg]:size-4 flex items-center justify-center', props.class)}
+  >
+    <svg
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2"
+      stroke-linecap="round"
+      stroke-linejoin="round"
       aria-hidden="true"
-      class={cn('size-5 [&>svg]:size-4 flex items-center justify-center', props.class)}
-      {...others}
     >
-      <IconMoreLine />
-      <span class="sr-only">More</span>
-    </span>
-  );
-};
+      <circle cx="12" cy="12" r="1" />
+      <circle cx="19" cy="12" r="1" />
+      <circle cx="5" cy="12" r="1" />
+    </svg>
+    <span class="sr-only">More</span>
+  </span>
+);
 
 export {
   Breadcrumb,

@@ -175,7 +175,7 @@ export default function Account() {
                       <Input
                         id={nameId}
                         name="name"
-                        value={shown().user.name}
+                        defaultValue={shown().user.name}
                         required
                         maxlength={FIELD_MAX.displayName}
                         aria-label={m.account_name()}
@@ -294,7 +294,7 @@ export default function Account() {
                   <form id={deleteFormId} action={deleteAccount} method="post">
                     <Field orientation="horizontal">
                       <Checkbox id={confirmId} name="confirm" required />
-                      <FieldLabel for={`${confirmId}-input`}>
+                      <FieldLabel for={confirmId}>
                         {m.account_delete_confirm()}
                         <RequiredMark />
                       </FieldLabel>

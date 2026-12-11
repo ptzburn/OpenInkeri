@@ -58,7 +58,12 @@ function PageLink(props: {
         </Button>
       }
     >
-      <Button as="a" href={props.href} variant="outline" size="icon-sm" aria-label={props.label}>
+      <Button
+        render={(part) => <a {...part} href={props.href} />}
+        variant="outline"
+        size="icon-sm"
+        aria-label={props.label}
+      >
         {props.children}
       </Button>
     </Show>

@@ -72,8 +72,7 @@ export default function PageRecords(props: {
             <Show when={props.editHref}>
               {(href) => (
                 <Button
-                  as="a"
-                  href={href()(row())}
+                  render={(part) => <a {...part} href={href()(row())} />}
                   variant="ghost"
                   size="icon-sm"
                   aria-label={m.record_edit_open()}

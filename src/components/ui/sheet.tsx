@@ -1,157 +1,117 @@
-import * as SheetPrimitive from '@kobalte/core/dialog';
-import type { PolymorphicProps } from '@kobalte/core/polymorphic';
-import { type ComponentProps, type JSX, type ValidComponent } from '@solidjs/web';
+// Inline SVG icons from Lucide (https://lucide.dev), ISC License, Copyright (c) Lucide Icons and Contributors.
+import { type ComponentProps } from '@solidjs/web';
+import * as SheetPrimitive from '@ui-sdk/solid/dialog';
+import { merge, omit, Show, type Component } from 'solid-js';
+
 import { cn } from '~/lib/utils';
-import IconCloseLine from '~icons/ri/close-line';
-import type { Component } from 'solid-js';
-
-import { merge, omit, Show } from 'solid-js';
-import { buttonVariants } from './button.tsx';
-
-const Sheet = SheetPrimitive.Root;
-const SheetPortal = SheetPrimitive.Portal;
-
-type SheetTriggerProps<T extends ValidComponent = 'button'> =
-  SheetPrimitive.DialogTriggerProps<T> & { class?: string | undefined };
-
-const SheetTrigger = <T extends ValidComponent = 'button'>(
-  props: PolymorphicProps<T, SheetTriggerProps<T>>,
-) => {
-  return <SheetPrimitive.Trigger data-slot="sheet-trigger" {...(props as SheetTriggerProps)} />;
+import { Button } from '~/components/ui/button';
+type SheetProps = ComponentProps<typeof SheetPrimitive.Dialog>;
+const Sheet: Component<SheetProps> = (props) => <SheetPrimitive.Dialog {...props} />;
+type SheetTriggerProps = Omit<ComponentProps<typeof SheetPrimitive.DialogTrigger>, 'class'> & {
+  class?: string;
 };
-
-type SheetCloseProps<T extends ValidComponent = 'button'> =
-  SheetPrimitive.DialogCloseButtonProps<T> & { class?: string | undefined };
-
-const SheetClose = <T extends ValidComponent = 'button'>(
-  props: PolymorphicProps<T, SheetCloseProps<T>>,
-) => {
-  return <SheetPrimitive.CloseButton data-slot="sheet-close" {...(props as SheetCloseProps)} />;
+const SheetTrigger = (props: SheetTriggerProps) => <SheetPrimitive.DialogTrigger {...props} />;
+type SheetCloseProps = Omit<ComponentProps<typeof SheetPrimitive.DialogClose>, 'class'> & {
+  class?: string;
 };
-
-type SheetOverlayProps<T extends ValidComponent = 'div'> = SheetPrimitive.DialogOverlayProps<T> & {
-  class?: string | undefined;
+const SheetClose = (props: SheetCloseProps) => <SheetPrimitive.DialogClose {...props} />;
+type SheetOverlayProps = Omit<ComponentProps<typeof SheetPrimitive.DialogBackdrop>, 'class'> & {
+  class?: string;
 };
-
-const SheetOverlay = <T extends ValidComponent = 'div'>(
-  props: PolymorphicProps<T, SheetOverlayProps<T>>,
-) => {
-  const local = props as SheetOverlayProps;
-  const others = omit(local, 'class');
-  return (
-    <SheetPrimitive.Overlay
-      data-slot="sheet-overlay"
-      class={cn(
-        'bg-black/10 supports-backdrop-filter:backdrop-blur-xs data-closed:fade-out-0 data-expanded:fade-in-0 fixed inset-0 z-50 duration-100 data-closed:animate-out data-expanded:animate-in',
-        local.class,
-      )}
-      {...others}
-    />
-  );
-};
-
-type SheetContentProps<T extends ValidComponent = 'div'> = SheetPrimitive.DialogContentProps<T> & {
-  class?: string | undefined;
-  children?: JSX.Element;
+const SheetOverlay = (props: SheetOverlayProps) => (
+  <SheetPrimitive.DialogBackdrop
+    {...props}
+    class={cn(
+      'bg-black/10 supports-backdrop-filter:backdrop-blur-xs fixed inset-0 isolate z-50',
+      props.class,
+    )}
+  />
+);
+type SheetContentProps = (Omit<ComponentProps<typeof SheetPrimitive.DialogContent>, 'class'> & {
+  class?: string;
+  'data-slot'?: string;
+}) & {
   side?: 'top' | 'right' | 'bottom' | 'left';
   showCloseButton?: boolean;
 };
-
-const SheetContent = <T extends ValidComponent = 'div'>(
-  rawProps: PolymorphicProps<T, SheetContentProps<T>>,
-) => {
-  const props = merge(
-    { side: 'right' as const, showCloseButton: true },
-    rawProps as SheetContentProps,
-  );
-  const others = omit(props, 'class', 'children', 'side', 'showCloseButton');
+const SheetContent = (props: SheetContentProps) => {
+  const others = omit(props, 'children', 'side', 'showCloseButton', 'render', 'data-slot');
+  const renderContent: SheetContentProps['render'] = (part, state) => {
+    const attributes = merge(part, () => ({
+      'data-slot': props['data-slot'] ?? 'sheet-content',
+    }));
+    return props.render ? props.render(attributes, state) : <div {...attributes} />;
+  };
   return (
-    <SheetPortal>
+    <>
       <SheetOverlay />
-      <SheetPrimitive.Content
-        data-slot="sheet-content"
-        data-side={props.side}
+      <SheetPrimitive.DialogContent
+        data-side={props.side ?? 'right'}
+        {...others}
         class={cn(
-          'bg-popover text-popover-foreground fixed z-50 flex flex-col gap-4 bg-clip-padding text-sm shadow-lg transition duration-200 ease-in-out data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm data-[side=bottom]:data-closed:slide-out-to-bottom-10 data-[side=bottom]:data-expanded:slide-in-from-bottom-10 data-[side=left]:data-closed:slide-out-to-left-10 data-[side=left]:data-expanded:slide-in-from-left-10 data-[side=right]:data-closed:slide-out-to-right-10 data-[side=right]:data-expanded:slide-in-from-right-10 data-[side=top]:data-closed:slide-out-to-top-10 data-[side=top]:data-expanded:slide-in-from-top-10 data-closed:fade-out-0 data-expanded:fade-in-0 data-closed:animate-out data-expanded:animate-in',
+          'fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-lg transition duration-200 ease-in-out data-[side=bottom]:inset-x-0 data-[side=bottom]:bottom-0 data-[side=bottom]:h-auto data-[side=bottom]:border-t data-[side=left]:inset-y-0 data-[side=left]:left-0 data-[side=left]:h-full data-[side=left]:w-3/4 data-[side=left]:border-r data-[side=right]:inset-y-0 data-[side=right]:right-0 data-[side=right]:h-full data-[side=right]:w-3/4 data-[side=right]:border-l data-[side=top]:inset-x-0 data-[side=top]:top-0 data-[side=top]:h-auto data-[side=top]:border-b data-[side=left]:sm:max-w-sm data-[side=right]:sm:max-w-sm',
           props.class,
         )}
-        {...others}
+        render={renderContent}
       >
         {props.children}
-        <Show when={props.showCloseButton}>
-          <SheetPrimitive.CloseButton
-            data-slot="sheet-close"
-            class={cn(
-              buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
-              'absolute top-4 right-4',
-            )}
+        <Show when={props.showCloseButton !== false}>
+          <SheetPrimitive.DialogClose
+            render={(partProps) => <Button {...partProps} variant="ghost" size="icon-sm" />}
+
+            class="absolute top-4 right-4"
           >
-            <IconCloseLine />
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
             <span class="sr-only">Close</span>
-          </SheetPrimitive.CloseButton>
+          </SheetPrimitive.DialogClose>
         </Show>
-      </SheetPrimitive.Content>
-    </SheetPortal>
+      </SheetPrimitive.DialogContent>
+    </>
   );
 };
-
-const SheetHeader: Component<ComponentProps<'div'>> = (props) => {
-  const others = omit(props, 'class');
-  return (
-    <div
-      data-slot="sheet-header"
-      class={cn('gap-1.5 p-4 flex flex-col', props.class)}
-      {...others}
-    />
-  );
+type SheetHeaderProps = ComponentProps<'div'>;
+const SheetHeader = (props: SheetHeaderProps) => (
+  <div data-slot="sheet-header" {...props} class={cn('gap-1.5 p-4 flex flex-col', props.class)} />
+);
+type SheetFooterProps = ComponentProps<'div'>;
+const SheetFooter = (props: SheetFooterProps) => (
+  <div
+    data-slot="sheet-footer"
+    {...props}
+    class={cn('gap-2 p-4 mt-auto flex flex-col', props.class)}
+  />
+);
+type SheetTitleProps = Omit<ComponentProps<typeof SheetPrimitive.DialogTitle>, 'class'> & {
+  class?: string;
 };
-
-const SheetFooter: Component<ComponentProps<'div'>> = (props) => {
-  const others = omit(props, 'class');
-  return (
-    <div
-      data-slot="sheet-footer"
-      class={cn('gap-2 p-4 mt-auto flex flex-col', props.class)}
-      {...others}
-    />
-  );
+const SheetTitle = (props: SheetTitleProps) => (
+  <SheetPrimitive.DialogTitle {...props} class={cn('font-medium text-foreground', props.class)} />
+);
+type SheetDescriptionProps = Omit<
+  ComponentProps<typeof SheetPrimitive.DialogDescription>,
+  'class'
+> & {
+  class?: string;
 };
-
-type SheetTitleProps<T extends ValidComponent = 'h2'> = SheetPrimitive.DialogTitleProps<T> & {
-  class?: string | undefined;
-};
-
-const SheetTitle = <T extends ValidComponent = 'h2'>(
-  props: PolymorphicProps<T, SheetTitleProps<T>>,
-) => {
-  const local = props as SheetTitleProps;
-  const others = omit(local, 'class');
-  return (
-    <SheetPrimitive.Title
-      data-slot="sheet-title"
-      class={cn('text-foreground font-medium font-heading', local.class)}
-      {...others}
-    />
-  );
-};
-
-type SheetDescriptionProps<T extends ValidComponent = 'p'> =
-  SheetPrimitive.DialogDescriptionProps<T> & { class?: string | undefined };
-
-const SheetDescription = <T extends ValidComponent = 'p'>(
-  props: PolymorphicProps<T, SheetDescriptionProps<T>>,
-) => {
-  const local = props as SheetDescriptionProps;
-  const others = omit(local, 'class');
-  return (
-    <SheetPrimitive.Description
-      data-slot="sheet-description"
-      class={cn('text-muted-foreground text-sm', local.class)}
-      {...others}
-    />
-  );
-};
-
+const SheetDescription = (props: SheetDescriptionProps) => (
+  <SheetPrimitive.DialogDescription
+    {...props}
+    class={cn('text-sm text-muted-foreground', props.class)}
+  />
+);
 export {
   Sheet,
   SheetClose,

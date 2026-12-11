@@ -21,6 +21,8 @@ export default defineConfig({
       'src/server/database/auth-schema.ts',
       // Compiled from messages/ by the Paraglide plugin on every dev/build start.
       'src/paraglide/**',
+      // Written by `npx solidui-cli init` from the preset in components.json.
+      'src/solid-ui.css',
       // Vendored from github.com/better-auth/skills; keep byte-identical for `npx skills update`.
       '.claude/skills/*-best-practices/**',
     ],
@@ -38,7 +40,7 @@ export default defineConfig({
   // to dist/server, which the Cloudflare plugin deploys as the Worker.
   plugins: lazyPlugins(() => [
     // Tailwind v4: configured from CSS (src/app.css), no JS config file; the UI
-    // components are shadcn-solidjs's, in src/components/ui (components.json).
+    // components are Solid UI's, in src/components/ui (components.json).
     tailwindcss(),
     // `import GitHub from '~icons/ri/github-fill'` becomes a Solid
     // component (types: src/icons.d.ts). Each collection is an
@@ -118,6 +120,21 @@ export default defineConfig({
           'pdfjs-dist',
           'solid-js',
           'tailwind-merge',
+          // The UI components' primitives (src/components/ui), one entry each.
+          '@ui-sdk/solid/avatar',
+          '@ui-sdk/solid/button',
+          '@ui-sdk/solid/checkbox',
+          '@ui-sdk/solid/collapsible',
+          '@ui-sdk/solid/dialog',
+          '@ui-sdk/solid/drawer',
+          '@ui-sdk/solid/input',
+          '@ui-sdk/solid/menu',
+          '@ui-sdk/solid/radio',
+          '@ui-sdk/solid/separator',
+          '@ui-sdk/solid/tabs',
+          '@ui-sdk/solid/toast',
+          '@ui-sdk/solid/toggle',
+          '@ui-sdk/solid/tooltip',
           'valibot',
         ],
       },

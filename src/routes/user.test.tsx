@@ -2,7 +2,8 @@ import { flush } from 'solid-js';
 import { captureArtifact } from '~/testing/capture';
 import { query } from '@solidjs/router';
 import '@solidjs/diagnostics/vitest';
-import { cleanup, fireEvent, screen, waitFor } from '@solidjs/testing-library';
+import { cleanup, fireEvent, screen } from '@solidjs/testing-library';
+import { findAlert } from '~/testing/queries';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test';
 
 import { renderAt } from '~/testing/render';
@@ -130,7 +131,7 @@ describe('/users/:id administration', () => {
     store.failNext = true;
     renderUser();
     fireEvent.click(await screen.findByRole('button', { name: 'Make admin' }));
-    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
+    await findAlert();
     expect(screen.getByRole('button', { name: 'Make admin' })).toBeInTheDocument();
   });
 

@@ -261,8 +261,7 @@ export default function SourcePage(props: RouteProps<'/sources/:id/pages/:n'>) {
             <section class="flex min-h-0 min-w-0 flex-col gap-3 p-2 lg:flex-1 lg:p-4">
               <nav class="flex flex-wrap items-center gap-2" aria-label={m.source_page_nav()}>
                 <Button
-                  as="a"
-                  href={paths.sources(a().source.id)()}
+                  render={(part) => <a {...part} href={paths.sources(a().source.id)()} />}
                   variant="ghost"
                   size="sm"
                   title={m.source_all_pages()}
@@ -496,8 +495,7 @@ const pageHref = (source: number, position: number) =>
 function PageLink(props: { href: string | undefined; label: string; children: JSX.Element }) {
   return (
     <Button
-      as="a"
-      href={props.href}
+      render={(part) => <a {...part} href={props.href} />}
       variant="outline"
       size="icon-sm"
       role="link"

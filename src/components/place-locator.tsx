@@ -58,9 +58,10 @@ export function LocationLine(props: {
               variant="outline"
               size="sm"
               spacing={0}
-              value={props.status === 'unknown' ? null : props.status}
-              // A click on the pressed one would unpress it: it stays.
-              onChange={(status: string | null) => {
+              value={props.status === 'unknown' ? [] : [props.status]}
+              // A click on the pressed one leaves it pressed.
+              deselectable={false}
+              onValueChange={([status]) => {
                 if (status) props.onStatus(status as LocatedStatus);
               }}
               aria-label={m.place_edit_coordinate_status()}

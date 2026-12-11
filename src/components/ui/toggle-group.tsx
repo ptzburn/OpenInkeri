@@ -1,107 +1,93 @@
-import type { PolymorphicProps } from '@kobalte/core/polymorphic';
-import * as ToggleGroupPrimitive from '@kobalte/core/toggle-group';
-import type { JSX, ValidComponent } from '@solidjs/web';
-import { cn } from '~/lib/utils';
+import { type ComponentProps, type JSX } from '@solidjs/web';
+import * as TogglePrimitive from '@ui-sdk/solid/toggle';
 import type { VariantProps } from 'class-variance-authority';
-
 import { createContext, merge, omit, useContext } from 'solid-js';
-import { toggleVariants } from './toggle.tsx';
 
+import { cn } from '~/lib/utils';
+import { toggleVariants } from '~/components/ui/toggle';
 type ToggleGroupContextValue = VariantProps<typeof toggleVariants> & {
-  spacing?: number;
-  orientation?: 'horizontal' | 'vertical';
+  spacing?: number | undefined;
+  orientation?: 'horizontal' | 'vertical' | undefined;
 };
-
 const ToggleGroupContext = createContext<ToggleGroupContextValue>({
   size: 'default',
   variant: 'default',
-  spacing: 2,
+  spacing: 0,
   orientation: 'horizontal',
 });
-
-type ToggleGroupRootProps<T extends ValidComponent = 'div'> =
-  ToggleGroupPrimitive.ToggleGroupRootProps<T> &
-    VariantProps<typeof toggleVariants> & {
-      class?: string | undefined;
-      children?: JSX.Element;
-      spacing?: number;
-      orientation?: 'horizontal' | 'vertical';
-    };
-
-const ToggleGroup = <T extends ValidComponent = 'div'>(
-  props: PolymorphicProps<T, ToggleGroupRootProps<T>>,
-) => {
-  const local = props as ToggleGroupRootProps;
-  const others = omit(local, 'class', 'children', 'size', 'variant', 'spacing', 'orientation');
-
+type ToggleGroupProps = (Omit<
+  ComponentProps<typeof TogglePrimitive.ToggleGroup>,
+  'class' | 'children'
+> & {
+  children?: JSX.Element;
+  class?: string;
+}) &
+  VariantProps<typeof toggleVariants> & {
+    spacing?: number;
+    orientation?: 'horizontal' | 'vertical';
+  };
+const ToggleGroup = (rawProps: ToggleGroupProps) => {
+  const local = merge(
+    {
+      spacing: 0,
+      orientation: 'horizontal',
+    } as const,
+    rawProps,
+  ) as ToggleGroupProps;
+  const others = omit(rawProps, 'class', 'children', 'variant', 'size', 'spacing', 'orientation');
   return (
-    <ToggleGroupPrimitive.Root
-      data-slot="toggle-group"
-      data-variant={local.variant}
-      data-size={local.size}
-      data-spacing={local.spacing ?? 2}
-      orientation={local.orientation ?? 'horizontal'}
-      style={{ '--gap': local.spacing ?? 2 }}
+    <TogglePrimitive.ToggleGroup
       class={cn(
-        'rounded-md data-[spacing=0]:data-[variant=outline]:shadow-xs group/toggle-group flex w-fit flex-row items-center gap-[--spacing(var(--gap))] data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch',
+        'group/toggle-group rounded-md data-[spacing=0]:data-[variant=outline]:shadow-xs flex w-fit flex-row items-center gap-[--spacing(var(--gap))] data-[orientation=vertical]:flex-col data-[orientation=vertical]:items-stretch',
         local.class,
       )}
+      data-orientation={local.orientation}
+      data-size={local.size}
+
+      data-spacing={local.spacing}
+      data-variant={local.variant}
+      orientation={local.orientation ?? 'horizontal'}
+      style={{ '--gap': local.spacing } as JSX.CSSProperties}
       {...others}
     >
-      <ToggleGroupContext
-        value={{
-          get variant() {
-            return local.variant;
-          },
-          get size() {
-            return local.size;
-          },
-          get spacing() {
-            return local.spacing ?? 2;
-          },
-          get orientation() {
-            return local.orientation ?? 'horizontal';
-          },
-        }}
-      >
-        {local.children}
-      </ToggleGroupContext>
-    </ToggleGroupPrimitive.Root>
+      <ToggleGroupContext value={local}>{local.children}</ToggleGroupContext>
+    </TogglePrimitive.ToggleGroup>
   );
 };
-
-type ToggleGroupItemProps<T extends ValidComponent = 'button'> =
-  ToggleGroupPrimitive.ToggleGroupItemProps<T> &
-    VariantProps<typeof toggleVariants> & { class?: string | undefined; children?: JSX.Element };
-
-const ToggleGroupItem = <T extends ValidComponent = 'button'>(
-  rawProps: PolymorphicProps<T, ToggleGroupItemProps<T>>,
-) => {
-  const props = merge(
-    { variant: 'default', size: 'default' } as ToggleGroupItemProps,
-    rawProps as ToggleGroupItemProps,
-  );
-  const others = omit(props, 'class', 'children', 'size', 'variant');
+type ToggleGroupItemComponentProps = (Omit<
+  ComponentProps<typeof TogglePrimitive.Toggle> & {
+    value: string;
+  },
+  'class'
+> & {
+  class?: string;
+}) &
+  VariantProps<typeof toggleVariants>;
+const ToggleGroupItem = (rawProps: ToggleGroupItemComponentProps) => {
+  const local = merge(
+    { variant: 'default' as const, size: 'default' as const },
+    rawProps,
+  ) as ToggleGroupItemComponentProps;
+  const others = omit(rawProps, 'class', 'children', 'variant', 'size');
   const context = useContext(ToggleGroupContext);
   return (
-    <ToggleGroupPrimitive.Item
-      data-slot="toggle-group-item"
-      data-variant={context.variant || props.variant}
-      data-size={context.size || props.size}
-      data-spacing={context.spacing}
+    <TogglePrimitive.Toggle
       class={cn(
-        'data-[pressed]:bg-muted group-data-[spacing=0]/toggle-group:rounded-none group-data-[spacing=0]/toggle-group:px-2 group-data-[spacing=0]/toggle-group:shadow-none group-data-[spacing=0]/toggle-group:has-data-[icon=inline-end]:pr-1.5 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-start]:pl-1.5 group-data-[orientation=horizontal]/toggle-group:data-[spacing=0]:first:rounded-l-md group-data-[orientation=vertical]/toggle-group:data-[spacing=0]:first:rounded-t-md group-data-[orientation=horizontal]/toggle-group:data-[spacing=0]:last:rounded-r-md group-data-[orientation=vertical]/toggle-group:data-[spacing=0]:last:rounded-b-md shrink-0 focus:z-10 focus-visible:z-10 group-data-[orientation=horizontal]/toggle-group:data-[spacing=0]:data-[variant=outline]:border-l-0 group-data-[orientation=vertical]/toggle-group:data-[spacing=0]:data-[variant=outline]:border-t-0 group-data-[orientation=horizontal]/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-l group-data-[orientation=vertical]/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-t',
+        'group-data-[spacing=0]/toggle-group:rounded-none group-data-[spacing=0]/toggle-group:px-2 group-data-[spacing=0]/toggle-group:shadow-none group-data-[spacing=0]/toggle-group:has-data-[icon=inline-end]:pr-1.5 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-start]:pl-1.5 group-data-horizontal/toggle-group:data-[spacing=0]:first:rounded-l-md group-data-vertical/toggle-group:data-[spacing=0]:first:rounded-t-md group-data-horizontal/toggle-group:data-[spacing=0]:last:rounded-r-md group-data-vertical/toggle-group:data-[spacing=0]:last:rounded-b-md data-[state=on]:bg-muted shrink-0 focus:z-10 focus-visible:z-10 group-data-[orientation=horizontal]/toggle-group:data-[spacing=0]:data-[variant=outline]:border-l-0 group-data-[orientation=vertical]/toggle-group:data-[spacing=0]:data-[variant=outline]:border-t-0 group-data-[orientation=horizontal]/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-l group-data-[orientation=vertical]/toggle-group:data-[spacing=0]:data-[variant=outline]:first:border-t',
         toggleVariants({
-          variant: context.variant || props.variant,
-          size: context.size || props.size,
+          variant: context.variant || local.variant,
+          size: context.size || local.size,
         }),
-        props.class,
+        local.class,
       )}
+      data-size={context.size || local.size}
+
+      data-spacing={context.spacing}
+      data-variant={context.variant || local.variant}
       {...others}
     >
-      {props.children}
-    </ToggleGroupPrimitive.Item>
+      {local.children}
+    </TogglePrimitive.Toggle>
   );
 };
-
-export { ToggleGroup, ToggleGroupItem };
+export { ToggleGroup, ToggleGroupItem, type ToggleGroupProps };

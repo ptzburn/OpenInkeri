@@ -182,7 +182,7 @@ export function FormActions(props: {
           </Button>
         </Show>
         <Show when={!props.noCancel}>
-          <Button as="a" href={props.cancelHref} variant="outline">
+          <Button render={(part) => <a {...part} href={props.cancelHref} />} variant="outline">
             {m.form_cancel()}
           </Button>
         </Show>
@@ -568,10 +568,10 @@ export function Select(props: {
 
 /**
  * A box to tick, its label beside it and a `hint` under that. It posts
- * `name` as "on" while ticked: Kobalte's checkbox draws the box over a
- * native one, which the form posts (and which the label names, by the id
- * Kobalte gives it). `checked` and `onChange` follow it, for a form that
- * does; `defaultChecked` only starts it.
+ * `name` as "on" while ticked: UI SDK's checkbox is a button with a hidden
+ * native one beside it, which the form posts; the label names the button.
+ * `checked` and `onChange` follow it, for a form that does;
+ * `defaultChecked` only starts it.
  */
 export function CheckboxField(props: {
   name: string;
@@ -591,10 +591,10 @@ export function CheckboxField(props: {
         name={props.name}
         checked={props.checked}
         defaultChecked={props.defaultChecked}
-        onChange={(checked: boolean) => props.onChange?.(checked)}
+        onCheckedChange={(checked) => props.onChange?.(checked === true)}
       />
       <FieldContent>
-        <FieldLabel for={`${id}-input`} class="font-normal">
+        <FieldLabel for={id} class="font-normal">
           {props.label}
         </FieldLabel>
         <Show when={props.hint}>{(hint) => <FieldDescription>{hint()}</FieldDescription>}</Show>

@@ -39,9 +39,7 @@ export default function NotFound() {
           <EmptyDescription>{m.not_found_text()}</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <Button as="a" href={paths()}>
-            {m.not_found_home()}
-          </Button>
+          <Button render={(part) => <a {...part} href={paths()} />}>{m.not_found_home()}</Button>
         </EmptyContent>
       </Empty>
     </main>

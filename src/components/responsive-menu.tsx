@@ -1,4 +1,4 @@
-import type { JSX, ValidComponent } from '@solidjs/web';
+import type { JSX } from '@solidjs/web';
 import { Show, createContext, createSignal, onFlush, untrack, useContext } from 'solid-js';
 import CheckIcon from '~icons/ri/check-line';
 
@@ -28,6 +28,9 @@ import { cn } from '~/lib/utils';
 // bottom on a phone, its items full-width buttons there (a finger's size, the
 // thumb's reach). The items read which from the menu.
 
+type Side = 'top' | 'right' | 'bottom' | 'left';
+type Align = 'start' | 'center' | 'end';
+
 interface MenuContext {
   desktop: () => boolean;
   /** Closes the drawer (the dropdown closes itself on a pick). */
@@ -39,19 +42,19 @@ const MenuContext = createContext<MenuContext>({ desktop: () => true, close: () 
 /**
  * The menu behind a ghost icon button: `icon` in it, `label` its name (and
  * title) and the drawer's heading. Or behind a button of the caller's
- * (`triggerAs`, given `triggerProps`, with `icon` as its content, which then
- * names it), as shadcn's sidebar user menu is. `header` heads the list (a
- * dropdown's label, the drawer's header); the items are `children`
- * (ResponsiveMenuItem, ResponsiveMenuSeparator). The dropdown opens at
- * `placement`, under the button with its end at the button's by default.
+ * (`renderTrigger`, given the trigger's props to spread, with `icon` as its
+ * content, which then names it), as shadcn's sidebar user menu is. `header`
+ * heads the list (a dropdown's label, the drawer's header); the items are
+ * `children` (ResponsiveMenuItem, ResponsiveMenuSeparator). The dropdown
+ * opens at `placement`, under the button with its end at the button's by
+ * default.
  */
 export function ResponsiveMenu(props: {
   label: string;
   icon: JSX.Element;
   /** The button's size: shadcn's icon sizes. */
   size?: 'icon' | 'icon-sm' | 'icon-xs';
-  triggerAs?: ValidComponent;
-  triggerProps?: Record<string, unknown>;
+  renderTrigger?: (part: Record<string, unknown>) => JSX.Element;
   header?: JSX.Element;
   placement?: 'bottom-start' | 'bottom-end' | 'right-end' | 'top-end';
   /** The dropdown's classes, e.g. its width. */
@@ -62,15 +65,17 @@ export function ResponsiveMenu(props: {
   const [open, setOpen] = createSignal(false, { name: 'responsive-menu-open' });
   // The default button, named by `label`; a caller's button names itself.
   // Which, read once: a menu's button doesn't change.
-  const trigger: Record<string, unknown> = untrack(() =>
-    props.triggerAs
-      ? { as: props.triggerAs, ...props.triggerProps }
+  const trigger: Record<string, unknown> = untrack(() => {
+    const render = props.renderTrigger;
+    return render
+      ? { render }
       : {
           class: buttonVariants({ variant: 'ghost', size: props.size ?? 'icon' }),
           'aria-label': props.label,
           title: props.label,
-        },
-  );
+        };
+  });
+  const placement = () => (props.placement ?? 'bottom-end').split('-') as [Side, Align];
   return (
     <MenuContext value={{ desktop, close: () => setOpen(false) }}>
       <Show
@@ -92,9 +97,13 @@ export function ResponsiveMenu(props: {
           </Drawer>
         }
       >
-        <DropdownMenu placement={props.placement ?? 'bottom-end'}>
+        <DropdownMenu>
           <DropdownMenuTrigger {...trigger}>{props.icon}</DropdownMenuTrigger>
-          <DropdownMenuContent class={cn('w-48', props.contentClass)}>
+          <DropdownMenuContent
+            side={placement()[0]}
+            align={placement()[1]}
+            class={cn('w-48', props.contentClass)}
+          >
             <Show when={props.header}>
               <DropdownMenuGroup>
                 <DropdownMenuLabel class="p-0 font-normal">{props.header}</DropdownMenuLabel>
@@ -176,8 +185,7 @@ export function ResponsiveMenuItem(props: {
         >
           {(href) => (
             <Button
-              as="a"
-              href={href()}
+              render={(part) => <a {...part} href={href()} />}
               role="menuitem"
               variant="ghost"
               size="lg"
@@ -207,8 +215,7 @@ export function ResponsiveMenuItem(props: {
       >
         {(href) => (
           <DropdownMenuItem
-            as="a"
-            href={href()}
+            render={(part) => <a {...part} href={href()} />}
             lang={props.lang}
             aria-current={ariaCurrent()}
             variant={props.variant}

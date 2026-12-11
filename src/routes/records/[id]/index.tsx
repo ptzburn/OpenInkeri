@@ -131,8 +131,9 @@ export default function RecordPage(props: RouteProps<'/records/:id/'>) {
                 <Show when={r().photo}>
                   {(photo) => (
                     <Button
-                      as="a"
-                      href={paths.sources(r().source.id).pages(String(photo()))()}
+                      render={(part) => (
+                        <a {...part} href={paths.sources(r().source.id).pages(String(photo()))()} />
+                      )}
                       variant="outline"
                     >
                       <PhotoIcon aria-hidden="true" />
@@ -141,7 +142,11 @@ export default function RecordPage(props: RouteProps<'/records/:id/'>) {
                   )}
                 </Show>
                 <Show when={canEdit()}>
-                  <Button as="a" href={paths.records(r().id).edit(listPlaceOf(search))}>
+                  <Button
+                    render={(part) => (
+                      <a {...part} href={paths.records(r().id).edit(listPlaceOf(search))} />
+                    )}
+                  >
                     <EditIcon aria-hidden="true" />
                     {m.record_edit_title()}
                   </Button>
@@ -495,8 +500,9 @@ function SourceCard(props: { record: RecordViewData }) {
           {(photo) => (
             <CardFooter class="border-t">
               <Button
-                as="a"
-                href={paths.sources(r().source.id).pages(String(photo()))()}
+                render={(part) => (
+                  <a {...part} href={paths.sources(r().source.id).pages(String(photo()))()} />
+                )}
                 variant="outline"
                 class="w-full"
               >

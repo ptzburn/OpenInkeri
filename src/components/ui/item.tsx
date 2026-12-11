@@ -1,62 +1,48 @@
-import type { PolymorphicProps } from '@kobalte/core/polymorphic';
-import { Polymorphic } from '@kobalte/core/polymorphic';
+import { dynamic, type ComponentProps, type JSX, type ValidComponent } from '@solidjs/web';
+import { cva, type VariantProps } from 'class-variance-authority';
+import { isStatic, merge, omit } from 'solid-js';
 
-import type * as SeparatorPrimitive from '@kobalte/core/separator';
-import type { ComponentProps, ValidComponent } from '@solidjs/web';
 import { cn } from '~/lib/utils';
-import type { VariantProps } from 'class-variance-authority';
-import { cva } from 'class-variance-authority';
-import type { Component } from 'solid-js';
-import { merge, omit } from 'solid-js';
+import { Separator, type SeparatorProps } from '~/components/ui/separator';
 
-import { Separator } from './separator.tsx';
+type ItemGroupProps = ComponentProps<'div'>;
 
-const ItemGroup: Component<ComponentProps<'div'>> = (props) => {
-  const others = omit(props, 'class');
-  return (
-    <div
-      role="list"
-      data-slot="item-group"
-      class={cn(
-        'gap-4 has-data-[size=sm]:gap-2.5 has-data-[size=xs]:gap-2 group/item-group flex w-full flex-col',
-        props.class,
-      )}
-      {...others}
-    />
-  );
-};
+const ItemGroup = (props: ItemGroupProps) => (
+  <div
+    data-slot="item-group"
+    role="list"
+    {...props}
+    class={cn(
+      'group/item-group gap-4 has-data-[size=sm]:gap-2.5 has-data-[size=xs]:gap-2 flex w-full flex-col',
+      props.class,
+    )}
+  />
+);
 
-type ItemSeparatorProps<T extends ValidComponent = 'hr'> =
-  SeparatorPrimitive.SeparatorRootProps<T> & { class?: string | undefined };
+type ItemSeparatorProps = SeparatorProps;
 
-const ItemSeparator = <T extends ValidComponent = 'hr'>(
-  props: PolymorphicProps<T, ItemSeparatorProps<T>>,
-) => {
-  const local = props as ItemSeparatorProps;
-  const others = omit(local, 'class');
-  return (
-    <Separator
-      data-slot="item-separator"
-      orientation="horizontal"
-      class={cn('my-2', local.class)}
-      {...others}
-    />
-  );
-};
+const ItemSeparator = (props: ItemSeparatorProps) => (
+  <Separator
+    data-slot="item-separator"
+    orientation="horizontal"
+    {...props}
+    class={cn('my-2', props.class)}
+  />
+);
 
 const itemVariants = cva(
-  '[a]:hover:bg-muted rounded-md border text-sm group/item flex w-full flex-wrap items-center transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [a]:transition-colors',
+  'group/item rounded-md border text-sm [a]:hover:bg-muted flex w-full flex-wrap items-center transition-colors duration-100 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 [a]:transition-colors',
   {
     variants: {
       variant: {
         default: 'border-transparent',
         outline: 'border-border',
-        muted: 'bg-muted/50 border-transparent',
+        muted: 'border-transparent bg-muted/50',
       },
       size: {
         default: 'gap-3.5 px-4 py-3.5',
         sm: 'gap-2.5 px-3 py-2.5',
-        xs: 'gap-2 px-2.5 py-2 in-data-[slot=dropdown-menu-content]:p-0',
+        xs: 'gap-2 px-2.5 py-2 in-data-[slot=menu-content]:p-0',
       },
     },
     defaultVariants: {
@@ -69,21 +55,25 @@ const itemVariants = cva(
 type ItemProps<T extends ValidComponent = 'div'> = {
   as?: T;
   class?: string | undefined;
-} & VariantProps<typeof itemVariants>;
+  children?: JSX.Element;
+} & VariantProps<typeof itemVariants> &
+  Omit<ComponentProps<T>, 'as' | 'class' | 'children'>;
 
-const Item = <T extends ValidComponent = 'div'>(rawProps: PolymorphicProps<T, ItemProps<T>>) => {
-  const props = merge(
-    { variant: 'default' as const, size: 'default' as const },
-    rawProps as ItemProps,
-  );
-  const others = omit(props, 'class', 'variant', 'size');
+const Item = <T extends ValidComponent = 'div'>(rawProps: ItemProps<T>) => {
+  const local = merge(
+    { as: 'div' as T, variant: 'default', size: 'default' } as const,
+    rawProps,
+  ) as ItemProps;
+  const others = omit(rawProps as ItemProps, 'as', 'class', 'variant', 'size');
+  const Comp = dynamic(() => local.as ?? 'div', {
+    static: isStatic(rawProps, 'as'),
+  });
   return (
-    <Polymorphic<ItemProps>
-      as="div"
+    <Comp
+      class={cn(itemVariants({ variant: local.variant, size: local.size }), local.class)}
+      data-size={local.size}
       data-slot="item"
-      data-variant={props.variant}
-      data-size={props.size}
-      class={cn(itemVariants({ variant: props.variant, size: props.size }), props.class)}
+      data-variant={local.variant}
       {...others}
     />
   );
@@ -108,90 +98,83 @@ const itemMediaVariants = cva(
 
 type ItemMediaProps = ComponentProps<'div'> & VariantProps<typeof itemMediaVariants>;
 
-const ItemMedia: Component<ItemMediaProps> = (rawProps) => {
-  const props = merge({ variant: 'default' as const }, rawProps);
-  const others = omit(props, 'class', 'variant');
+const ItemMedia = (rawProps: ItemMediaProps) => {
+  const local = merge({ variant: 'default' } as const, rawProps);
+  const others = omit(rawProps, 'class', 'variant');
   return (
     <div
+      class={cn(itemMediaVariants({ variant: local.variant }), local.class)}
       data-slot="item-media"
-      data-variant={props.variant}
-      class={cn(itemMediaVariants({ variant: props.variant }), props.class)}
+      data-variant={local.variant}
       {...others}
     />
   );
 };
 
-const ItemContent: Component<ComponentProps<'div'>> = (props) => {
-  const others = omit(props, 'class');
-  return (
-    <div
-      data-slot="item-content"
-      class={cn(
-        'gap-1 group-data-[size=xs]/item:gap-0 flex flex-1 flex-col [&+[data-slot=item-content]]:flex-none',
-        props.class,
-      )}
-      {...others}
-    />
-  );
-};
+type ItemContentProps = ComponentProps<'div'>;
 
-const ItemTitle: Component<ComponentProps<'div'>> = (props) => {
-  const others = omit(props, 'class');
-  return (
-    <div
-      data-slot="item-title"
-      class={cn(
-        'gap-2 text-sm leading-snug font-medium underline-offset-4 line-clamp-1 flex w-fit items-center',
-        props.class,
-      )}
-      {...others}
-    />
-  );
-};
+const ItemContent = (props: ItemContentProps) => (
+  <div
+    data-slot="item-content"
+    {...props}
+    class={cn(
+      'gap-1 group-data-[size=xs]/item:gap-0 flex flex-1 flex-col [&+[data-slot=item-content]]:flex-none',
+      props.class,
+    )}
+  />
+);
 
-const ItemDescription: Component<ComponentProps<'p'>> = (props) => {
-  const others = omit(props, 'class');
-  return (
-    <p
-      data-slot="item-description"
-      class={cn(
-        'text-muted-foreground text-left text-sm leading-normal group-data-[size=xs]/item:text-xs line-clamp-2 font-normal',
-        '[&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary',
-        props.class,
-      )}
-      {...others}
-    />
-  );
-};
+type ItemTitleProps = ComponentProps<'div'>;
 
-const ItemActions: Component<ComponentProps<'div'>> = (props) => {
-  const others = omit(props, 'class');
-  return (
-    <div data-slot="item-actions" class={cn('gap-2 flex items-center', props.class)} {...others} />
-  );
-};
+const ItemTitle = (props: ItemTitleProps) => (
+  <div
+    data-slot="item-title"
+    {...props}
+    class={cn(
+      'gap-2 text-sm leading-snug font-medium underline-offset-4 line-clamp-1 flex w-fit items-center',
+      props.class,
+    )}
+  />
+);
 
-const ItemHeader: Component<ComponentProps<'div'>> = (props) => {
-  const others = omit(props, 'class');
-  return (
-    <div
-      data-slot="item-header"
-      class={cn('gap-2 flex basis-full items-center justify-between', props.class)}
-      {...others}
-    />
-  );
-};
+type ItemDescriptionProps = ComponentProps<'p'>;
 
-const ItemFooter: Component<ComponentProps<'div'>> = (props) => {
-  const others = omit(props, 'class');
-  return (
-    <div
-      data-slot="item-footer"
-      class={cn('gap-2 flex basis-full items-center justify-between', props.class)}
-      {...others}
-    />
-  );
-};
+const ItemDescription = (props: ItemDescriptionProps) => (
+  <p
+    data-slot="item-description"
+    {...props}
+    class={cn(
+      'text-left text-sm leading-normal text-muted-foreground group-data-[size=xs]/item:text-xs line-clamp-2 font-normal [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary',
+      props.class,
+    )}
+  />
+);
+
+type ItemActionsProps = ComponentProps<'div'>;
+
+const ItemActions = (props: ItemActionsProps) => (
+  <div data-slot="item-actions" {...props} class={cn('gap-2 flex items-center', props.class)} />
+);
+
+type ItemHeaderProps = ComponentProps<'div'>;
+
+const ItemHeader = (props: ItemHeaderProps) => (
+  <div
+    data-slot="item-header"
+    {...props}
+    class={cn('gap-2 flex basis-full items-center justify-between', props.class)}
+  />
+);
+
+type ItemFooterProps = ComponentProps<'div'>;
+
+const ItemFooter = (props: ItemFooterProps) => (
+  <div
+    data-slot="item-footer"
+    {...props}
+    class={cn('gap-2 flex basis-full items-center justify-between', props.class)}
+  />
+);
 
 export {
   Item,
@@ -202,6 +185,8 @@ export {
   ItemGroup,
   ItemHeader,
   ItemMedia,
+  itemMediaVariants,
   ItemSeparator,
   ItemTitle,
+  itemVariants,
 };

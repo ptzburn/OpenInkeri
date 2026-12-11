@@ -2,27 +2,6 @@
 // with vitest's expect, including their types.
 import '@testing-library/jest-dom/vitest';
 
-// jsdom's selector engine (nwsapi 2.2.27) answers :modal and :fullscreen by
-// asking jsdom's matches() again, which asks it again, until the stack
-// overflows: ~100 ms a call. floating-ui asks :modal of each ancestor every
-// time it places a popup (a dropdown menu, a tooltip), which held a test for
-// seconds. Nothing in jsdom is modal or fullscreen.
-// The server tests run in node, with no DOM at all.
-if (typeof Element !== 'undefined') {
-  const matches = Object.getOwnPropertyDescriptor(Element.prototype, 'matches')!.value as (
-    this: Element,
-    selectors: string,
-  ) => boolean;
-  Object.defineProperty(Element.prototype, 'matches', {
-    configurable: true,
-    writable: true,
-    value(this: Element, selectors: string) {
-      if (selectors === ':modal' || selectors === ':fullscreen') return false;
-      return matches.call(this, selectors);
-    },
-  });
-}
-
 // jsdom has no matchMedia. The width queries the app asks (shadcn's md for
 // a dialog or a drawer, a menu or a drawer; the map's lg) are answered for
 // the window's width, jsdom's 1024px unless a test sets innerWidth, so the
@@ -52,8 +31,12 @@ if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
 }
 
 // jsdom's window.scrollTo only logs "Not implemented"; the router calls it
-// on every navigation to restore the scroll position.
-if (typeof window !== 'undefined') window.scrollTo = () => {};
+// on every navigation to restore the scroll position. jsdom has no
+// scrollIntoView at all; UI SDK's menus call it on the item they highlight.
+if (typeof window !== 'undefined') {
+  window.scrollTo = () => {};
+  Element.prototype.scrollIntoView = () => {};
+}
 
 // jsdom's Blob (and File) has no arrayBuffer(), which the page photos'
 // upload reads to hash each photo; FileReader reads it as a browser would.

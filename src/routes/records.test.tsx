@@ -2,6 +2,7 @@ import { flush } from 'solid-js';
 import { captureArtifact } from '~/testing/capture';
 import '@solidjs/diagnostics/vitest';
 import { cleanup, fireEvent, screen, waitFor, within } from '@solidjs/testing-library';
+import { findAlert, findToasts } from '~/testing/queries';
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test';
 
 import type { FormError } from '~/lib/form-error';
@@ -860,17 +861,17 @@ describe('editing a baptism', () => {
     expect(choice.value).toBe('');
     expect(choice).toBeChecked();
     const child = choice.closest<HTMLElement>('[data-slot=field-set]')!;
+    // Folded until asked for.
+    fireEvent.click(within(child).getByRole('button', { name: 'Link to person' }));
     const search = child.querySelector('input[type=search]') as HTMLInputElement;
     fireEvent.input(search, { target: { value: 'Варис' } });
     const found = await within(child).findByRole('radio', { name: /Maria Varis/ });
-    expect((found as HTMLInputElement).value).toBe('8');
     expect(
       within(child)
         .getByRole('radio', { name: /Juho Varis/ })
-        .closest('[data-slot=radio-group-item]'),
+        .closest('label'),
     ).toHaveTextContent('1860–');
     fireEvent.click(found);
-    // Kobalte's radio group settles the inputs' checked state with its next update.
     flush();
     fireEvent.submit(document.querySelector('main form') as HTMLFormElement);
 
@@ -886,6 +887,7 @@ describe('editing a baptism', () => {
     renderAt('/sources/1/pages/2?record=new');
     await waitFor(() => expect(field('child.nameRu')).toBeTruthy());
     fireEvent.input(field('child.nameRu'), { target: { value: 'Мария' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Link to person' })[0]);
     fireEvent.click(screen.getAllByRole('radio', { name: 'New person from this mention' })[0]);
     flush();
     fireEvent.submit(field('child.nameRu').closest('form')!);
@@ -1170,7 +1172,7 @@ describe('editing a baptism', () => {
     const form = await openMaria();
     fireEvent.submit(form);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Check the marked fields.');
+    expect(await findAlert()).toHaveTextContent('Check the marked fields.');
     expect(window.location.pathname).toBe('/records/2/edit');
     expect(field('date')).toHaveAttribute('aria-invalid', 'true');
     expect(field('birthDate')).not.toHaveAttribute('aria-invalid');
@@ -1351,7 +1353,7 @@ describe('adding and deleting records', () => {
     expect(saved.get('sourceId')).toBe('2');
     expect(saved.get('page')).toBe('15');
     expect(saved.get('deceased.nameRu')).toBe('Иван Петров');
-    expect(await screen.findByRole('status')).toHaveTextContent('Record added.');
+    expect(await findToasts()).toHaveTextContent('Record added.');
   });
 
   test('a new record stays in the source of its photo, and Save and add next leads', async () => {
@@ -1531,7 +1533,7 @@ describe('adding and deleting records', () => {
     await waitFor(() => expect(window.location.search).toBe('?record=new&after=401'));
     expect(window.location.pathname).toBe('/sources/3/pages/1');
     expect(editing.saved[0].get('next')).toBe('on');
-    expect(await screen.findByRole('status')).toHaveTextContent('Record added.');
+    expect(await findToasts()).toHaveTextContent('Record added.');
 
     // A new record (no id) in household 401's source, date and village,
     // with its own number and nobody in it yet.
@@ -1572,6 +1574,6 @@ describe('adding and deleting records', () => {
     const [deleted] = editing.deleted;
     expect(deleted.get('id')).toBe('2');
     expect(deleted.get('version')).toBe('4');
-    expect(await screen.findByRole('status')).toHaveTextContent('Record deleted.');
+    expect(await findToasts()).toHaveTextContent('Record deleted.');
   });
 });

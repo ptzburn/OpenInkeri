@@ -90,8 +90,7 @@ export default function Person(props: RouteProps<'/people/:id/'>) {
               </div>
               <Show when={canEdit()}>
                 <Button
-                  as="a"
-                  href={paths.people(p().id).edit()}
+                  render={(part) => <a {...part} href={paths.people(p().id).edit()} />}
                   variant="outline"
                   size="sm"
                   class="ml-auto"
@@ -149,8 +148,9 @@ export default function Person(props: RouteProps<'/people/:id/'>) {
                           <MentionRow mention={mention()}>
                             <ItemActions class="ml-auto gap-1">
                               <Button
-                                as="a"
-                                href={paths.records(mention().recordId)()}
+                                render={(part) => (
+                                  <a {...part} href={paths.records(mention().recordId)()} />
+                                )}
                                 variant="ghost"
                                 size="sm"
                               >
@@ -324,8 +324,9 @@ function SuggestionRow(props: { suggestion: PersonSuggestion; personId: number }
           )}
         </For>
         <Button
-          as="a"
-          href={paths.records(props.suggestion.mention.recordId)()}
+          render={(part) => (
+            <a {...part} href={paths.records(props.suggestion.mention.recordId)()} />
+          )}
           variant="ghost"
           size="sm"
         >
