@@ -277,11 +277,11 @@ export const scrollToRow = (list: HTMLElement | undefined, id: number) =>
 
 /**
  * The bottom of a places list's panel, for admins: its Add button, in a bar as
- * tall as a form's (min-h-16).
+ * tall as a form's (min-h-12).
  */
 export function MapListFoot(props: { href: string; label: string }) {
   return (
-    <div class="flex min-h-16 items-center justify-center border-t bg-background/90 px-4 backdrop-blur-md">
+    <div class="flex min-h-12 items-center justify-center border-t bg-background/90 px-4 backdrop-blur-md">
       <AddLink href={props.href} label={props.label} class="" />
     </div>
   );

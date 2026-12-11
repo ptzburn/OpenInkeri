@@ -15,11 +15,12 @@ function autonym(locale: Locale) {
 // The header's language menu (a dropdown, or a drawer on a phone). setLocale
 // writes the PARAGLIDE_LOCALE cookie and reloads, so the server renders the
 // page in the new language; nothing on the page has to react to the change.
-export default function LanguageSwitcher() {
+export default function LanguageSwitcher(props: { size?: 'icon' | 'icon-sm' }) {
   return (
     <ResponsiveMenu
       label={m.sidebar_language()}
       icon={<TranslateIcon aria-hidden="true" />}
+      size={props.size}
       contentClass="w-40"
     >
       <For each={locales}>

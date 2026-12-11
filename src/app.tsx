@@ -74,17 +74,23 @@ export default function App() {
                   which the provider reads on the server too. */}
               <SidebarProvider>
                 <AppSidebar />
-                <SidebarInset class="min-w-0">
-                  {/* shadcn's site header: the sidebar's toggle, the page's
-                      breadcrumbs, and the language and theme at the end.
-                      Sticky to the top as the page scrolls, under the
-                      sidebar's sheet. */}
-                  <header class="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-2 border-b bg-background px-4">
+                {/* From md up the page is a panel of its own (the inset
+                    sidebar's), 0.5rem in from the window but at the
+                    sidebar, which clips what it holds to its corners: a
+                    clip, not overflow-hidden, under which the header could
+                    no longer stick to the window. */}
+                <SidebarInset class="min-w-0 md:overflow-clip">
+                  {/* shadcn's site header, 3rem tall as dashboard-01's: the
+                      sidebar's toggle, the page's breadcrumbs, and the
+                      language and theme at the end. Sticky to the top as the
+                      page scrolls, under the sidebar's sheet; the panel's
+                      corners round its top. */}
+                  <header class="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background px-4 md:rounded-t-xl">
                     <SidebarToggle shortcut={shortcut()} />
                     <Breadcrumbs />
                     <div class="ml-auto flex items-center gap-1">
-                      <LanguageSwitcher />
-                      <ThemeSwitcher />
+                      <LanguageSwitcher size="icon-sm" />
+                      <ThemeSwitcher size="icon-sm" />
                     </div>
                   </header>
                   <PageLoading class="grid flex-1 place-items-center">{props.children}</PageLoading>

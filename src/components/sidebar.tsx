@@ -30,7 +30,9 @@ import { m } from '~/paraglide/messages.js';
 import { paths } from '~/router';
 
 /**
- * The app's sidebar, composed as shadcn's sidebar-07 block: the app's name
+ * The app's sidebar, composed as shadcn's sidebar-07 block and inset as
+ * sidebar-08 (dashboard-01's shell) has it, on the page's ground with the
+ * page beside it in a panel of its own: the app's name
  * at the top, the navigation under its label, the user's menu at the
  * bottom, and the rail along its edge. From md up it folds to its icons
  * (the rail, the header's toggle, or ⌘B / Ctrl+B), each link then naming
@@ -47,7 +49,7 @@ export default function AppSidebar() {
   const fold = () => (sidebar.open() ? m.sidebar_collapse() : m.sidebar_expand());
 
   return (
-    <Sidebar collapsible="icon" mobileTitle={m.sidebar_nav_label()}>
+    <Sidebar collapsible="icon" variant="inset" mobileTitle={m.sidebar_nav_label()}>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>

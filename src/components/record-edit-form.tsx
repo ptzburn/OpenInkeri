@@ -1186,7 +1186,7 @@ function PhotoMarkStatus(props: { marks: PhotoMarks; fault?: Fault; onClear?: ()
 // by 1rem but at the bottom, where the bar keeps to its edge (a sticky bar
 // stops short of a scroller's padding, and the form showed under it).
 const panelSaveBarClass =
-  'sticky bottom-0 z-10 -mx-4 min-h-16 justify-center border-t bg-background px-4 py-2';
+  'sticky bottom-0 z-10 -mx-4 min-h-12 justify-center border-t bg-background px-4 py-2';
 
 // Whether any of what the form folds away is set: then it starts open.
 const hasMore = (r: RecordEditData) =>

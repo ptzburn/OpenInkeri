@@ -10,11 +10,11 @@ import { m } from '~/paraglide/messages.js';
 // The page's theme is the `dark` class the server put on <html> from the
 // cookie, so the icon follows it in CSS (the sun in light, the moon in dark)
 // and a click reads it from the document: nothing here waits for the server.
-export default function ThemeSwitcher() {
+export default function ThemeSwitcher(props: { size?: 'icon' | 'icon-sm' }) {
   return (
     <Button
       variant="ghost"
-      size="icon"
+      size={props.size ?? 'icon'}
       title={m.theme_toggle()}
       aria-label={m.theme_dark()}
       onClick={() =>

@@ -216,12 +216,12 @@ export function FormAlert(props: { warning?: boolean; children: JSX.Element }) {
 
 /**
  * FormActions pinned to the window's bottom while the form scrolls, over the
- * page's padding, as tall as the header (h-16). Where nothing follows the form (`last`: a new
+ * page's padding, as tall as the header (h-12). Where nothing follows the form (`last`: a new
  * row, with no Delete section) it reaches the page's bottom edge too.
  */
 export const saveBarClass = (last: boolean) =>
   [
-    'sticky bottom-0 z-10 -mx-4 min-h-16 justify-center border-t bg-background px-4 md:-mx-6 md:px-6',
+    'sticky bottom-0 z-10 -mx-4 min-h-12 justify-center border-t bg-background px-4 md:-mx-6 md:px-6',
     last ? '-mb-4 md:-mb-6' : '',
   ].join(' ');
 

@@ -249,6 +249,8 @@ export default function SourcePage(props: RouteProps<'/sources/:id/pages/:n'>) {
     return () => document.removeEventListener('keydown', key);
   });
 
+  // From lg up as tall as the window less the header (3rem) and the page
+  // panel's margins (1rem): the photo and the records scroll on their own.
   return (
     <main class="flex min-w-0 flex-1 flex-col lg:h-[calc(100dvh-4rem)] lg:flex-none lg:flex-row">
       <Show when={at()} fallback={<p class="p-4">{m.source_page_missing()}</p>}>
