@@ -44,6 +44,7 @@
   "sign_in_continue_vk": "Continue with VK",
   "sign_in_continue_github": "Continue with GitHub",
   "sign_in_first_time": "First time here? Signing in creates your account.",
+  "sign_in_use_account": "Use your {providers} account.",
   "sign_in_incomplete": "Signing in did not complete. Try again.",
   "sign_in_unreachable": "Could not reach the sign-in service. Try again.",
   "sign_in_unknown_provider": "This way of signing in is not available.",
@@ -315,6 +316,8 @@
   "records_add": "Add record",
   "records_source": "Source: {title}",
   "records_source_clear": "All sources",
+  "records_place": "Locality: {name}",
+  "records_place_clear": "All localities",
   "record_new_title": "New record",
   "record_edit_source": "Source",
   "record_edit_page": "Page",
@@ -593,6 +596,23 @@
     }
   ],
   "places_row_actions": "Actions",
+  "map_zoom_in": "Zoom in",
+  "map_zoom_out": "Zoom out",
+  "places_card_records": "Records",
+  "places_card_location": "Location",
+  "places_show_records": "Show records",
+  "places_card_close": "Close",
+  "places_row_parish": "{parish} parish",
+  "places_records": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} record",
+        "countPlural=*": "{count} records"
+      }
+    }
+  ],
   "form_list_add": "Add",
   "form_list_remove": "Remove “{value}”",
   "form_list_repeated": "“{value}” is already there.",

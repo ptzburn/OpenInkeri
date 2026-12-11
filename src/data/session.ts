@@ -8,6 +8,7 @@ import { getRequestEvent, redirect, respond } from '@solidjs/web';
 
 import type { AuthProvider } from '~/lib/auth-providers';
 import type { ActionError } from '~/lib/form-error';
+import { returnPath } from '~/lib/return-path';
 import { m } from '~/paraglide/messages.js';
 import { paths } from '~/router';
 import { auth, authProviders, forwardCookies, isAdmin, requestHeaders } from '~/server/auth';
@@ -56,13 +57,17 @@ export const getSignInProviders = query(async (): Promise<AuthProvider[]> => {
  * cookie and returns the provider's authorize URL, which the browser is sent
  * to. The provider sends the user back to /api/auth/callback/<provider>,
  * which signs them in (creating the account on the first visit) and
- * redirects home. A failure there lands on /sign-in?error=<code>. The page
- * binds the provider (signIn.with(provider)); it travels in the action URL,
- * so anyone can send any value, and it is checked against the offered ones.
+ * redirects to the page the form names (`redirect`, the sign-in page's
+ * ?redirect=), else home. A failure there lands on /sign-in?error=<code>,
+ * with the same ?redirect=. The page binds the provider
+ * (signIn.with(provider)); it travels in the action URL, so anyone can send
+ * any value, and it is checked against the offered ones. So is `redirect`:
+ * only a path in this app is taken.
  */
-export const signIn = formAction(async (provider: AuthProvider, _form: FormData) => {
+export const signIn = formAction(async (provider: AuthProvider, form: FormData) => {
   'use server';
-  return startSignIn(provider, paths());
+  const back = returnPath(form.get('redirect') as string | null);
+  return startSignIn(provider, back ?? paths(), paths['sign-in']({ redirect: back }));
 }, 'sign-in');
 
 /**
@@ -75,7 +80,11 @@ export const signInAgain = formAction(async (provider: AuthProvider, _form: Form
   return startSignIn(provider, paths.account());
 }, 'sign-in-again');
 
-async function startSignIn(provider: AuthProvider, callbackURL: string): Promise<never> {
+async function startSignIn(
+  provider: AuthProvider,
+  callbackURL: string,
+  errorCallbackURL = paths['sign-in'](),
+): Promise<never> {
   if (!authProviders.includes(provider)) {
     throw respond({ message: m.sign_in_unknown_provider() } satisfies ActionError, {
       status: 400,
@@ -87,7 +96,7 @@ async function startSignIn(provider: AuthProvider, callbackURL: string): Promise
       body: {
         provider,
         callbackURL,
-        errorCallbackURL: paths['sign-in'](),
+        errorCallbackURL,
       },
       headers: requestHeaders(),
       returnHeaders: true,

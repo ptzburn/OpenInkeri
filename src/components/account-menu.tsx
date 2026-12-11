@@ -1,7 +1,6 @@
 import { Loading, Show, createMemo } from 'solid-js';
 import AccountIcon from '~icons/ri/account-circle-line';
 import ExpandIcon from '~icons/ri/expand-up-down-line';
-import SignInIcon from '~icons/ri/login-box-line';
 import SignOutIcon from '~icons/ri/logout-box-r-line';
 
 import {
@@ -22,9 +21,10 @@ import { paths } from '~/router';
 
 // The sidebar's user menu, as shadcn's NavUser: the user's avatar, name and
 // email, opening a menu (a drawer on a phone) with their account page and
-// Sign out; or a Sign in link. The read is the same cached query the pages
-// use, so it costs no extra request. Folded to its icons, the sidebar shows
-// only the avatar or the sign-in icon.
+// Sign out. Signed out there is none: the header's Sign in stands in for it
+// (sign-in-button.tsx). The read is the same cached query the pages use, so
+// it costs no extra request. Folded to its icons, the sidebar shows only the
+// avatar.
 export default function AccountMenu() {
   const user = createMemo(() => getCurrentUser(), { name: 'account-menu-user' });
   // Sign out posts this form: a menu item can't be a submit button of a
@@ -40,17 +40,7 @@ export default function AccountMenu() {
           </SidebarMenuItem>
         }
       >
-        <Show
-          when={user()}
-          fallback={
-            <SidebarMenuItem>
-              <SidebarMenuButton as="a" href={paths['sign-in']()} tooltip={m.account_sign_in()}>
-                <SignInIcon />
-                <span>{m.account_sign_in()}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          }
-        >
+        <Show when={user()}>
           {(current) => {
             const card = () => (
               <>

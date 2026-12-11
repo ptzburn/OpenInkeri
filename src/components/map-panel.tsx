@@ -30,9 +30,10 @@ const typesIn = (target: EventTarget | null) =>
  * A panel over the places layout's map (SharedMap, src/routes/places.tsx),
  * the map being the page: the locality's and the parish's forms (MapForm),
  * and the places lists. From lg up the panel
- * is a column along the map's left edge, against the sidebar, the map
- * showing through: `top` at its top, then `head`, the body (`children`)
- * scrolling under them, and `foot` pinned at the bottom. Below lg `top` floats at the top of
+ * is a card floating over the map's left side, 0.75rem in from its edges
+ * (the Card's surface: shadcn's look for a panel over a map): `top` at its
+ * top, then `head`, the body (`children`) scrolling under them, and `foot`
+ * pinned at the bottom. Below lg `top` floats at the top of
  * the map and the rest is a sheet at its bottom, starting half open: its
  * handle drags it (it settles at the nearest of peek, half and full, or the
  * next one on a flick), and a tap or the arrow keys on it step it up or
@@ -166,7 +167,8 @@ export default function MapPanel(props: {
       data-top={props.top ? '' : undefined}
     >
       {/* How to use the map and what is on it, as a chip over it: at its
-          top left beside the panel (clear of the attribution at the bottom),
+          top left beside the panel's card (clear of the attribution at the
+          bottom),
           or above the sheet on a phone (while the sheet leaves the map in
           view). */}
       <Show when={props.hint}>
@@ -176,7 +178,7 @@ export default function MapPanel(props: {
               'pointer-events-none absolute z-1 flex max-w-sm flex-col gap-0.5 rounded-lg border bg-background/80 px-3 py-2 shadow-sm backdrop-blur-sm',
               'max-lg:bottom-[calc(var(--sheet-height)+0.75rem)] max-lg:left-3 max-lg:right-3',
               snap() === 'full' || dragged() !== null ? 'max-lg:hidden' : '',
-              'lg:top-3 lg:left-[calc(var(--container-md)+0.75rem)]',
+              'lg:top-3 lg:left-[25.5rem]',
             ]}
           >
             <p class="text-sm font-medium">{hint()}</p>
@@ -186,11 +188,11 @@ export default function MapPanel(props: {
           </div>
         )}
       </Show>
-      {/* The panel's column. Below lg it is nothing of its own (taps go
+      {/* The panel's card. Below lg it is nothing of its own (taps go
           through to the map): the top and the sheet are placed apart. */}
-      <div class="absolute inset-0 lg:pointer-events-auto lg:right-auto lg:flex lg:w-md lg:flex-col lg:border-r lg:bg-background/90 lg:backdrop-blur-md">
+      <div class="absolute inset-0 lg:pointer-events-auto lg:inset-y-3 lg:left-3 lg:right-auto lg:flex lg:w-96 lg:flex-col lg:overflow-hidden lg:rounded-xl lg:bg-card lg:text-card-foreground lg:shadow-xs lg:ring-1 lg:ring-foreground/10">
         {props.top?.(
-          'max-lg:pointer-events-auto max-lg:absolute max-lg:inset-x-3 max-lg:top-3 max-lg:z-2 max-lg:w-auto max-lg:rounded-md max-lg:shadow-lg lg:border-b lg:px-4 lg:py-3',
+          'max-lg:pointer-events-auto max-lg:absolute max-lg:inset-x-3 max-lg:top-3 max-lg:z-2 max-lg:w-auto max-lg:rounded-md max-lg:shadow-lg lg:border-b lg:p-3',
         )}
         <section
           ref={(el) => (sheet = el)}

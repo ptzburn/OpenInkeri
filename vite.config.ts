@@ -182,6 +182,13 @@ export default defineConfig({
               find: 'virtual:solid-env/server',
               replacement: fileURLToPath(new URL('./vitest-env-server-stub.ts', import.meta.url)),
             },
+            // And the client env as the client project has it: the router
+            // (guards' paths) reaches components that read it, and the
+            // plugin's own module would demand the server secrets CI lacks.
+            {
+              find: 'virtual:solid-env/client',
+              replacement: fileURLToPath(new URL('./vitest-env-client-stub.ts', import.meta.url)),
+            },
           ],
         },
       },

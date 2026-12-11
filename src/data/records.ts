@@ -100,25 +100,40 @@ export const RECORDS_PAGE_SIZE = 50;
 
 /**
  * One page of records of one kind, in register order, optionally narrowed to
- * one source (`sourceId`, a source of that kind) and to those whose names or
- * village contain `search` (case-insensitive, ё = е). `page` counts from 1
- * and is clamped to the pages there are. Also returns how many records each
- * kind has, whatever the search, for the kind tabs, and the source the list
- * is narrowed to (null when there is none of that kind).
+ * one source (`sourceId`, a source of that kind), to one locality (`placeId`,
+ * the records linked to it: the map's "Show records") and to those whose
+ * names or village contain `search` (case-insensitive, ё = е). `page` counts
+ * from 1 and is clamped to the pages there are. Also returns how many records
+ * each kind has, whatever the search but of the locality when there is one,
+ * for the kind tabs, and the source and the locality the list is narrowed to
+ * (null when there is none, or no source of that kind).
  *
  * Each row carries the fields of every kind; the page shows the current
  * kind's. A list's rows (households, taxpayers' farms) carry their people.
  */
 export const getRecords = query(
-  async (kind: RecordKind, search: string, page: number, sourceId: number | null) => {
+  async (
+    kind: RecordKind,
+    search: string,
+    page: number,
+    sourceId: number | null,
+    placeId: number | null = null,
+  ) => {
     'use server';
     signedIn();
     kind = v.parse(v.picklist(recordKinds), kind);
     sourceId = v.parse(v.nullable(rowId), sourceId);
+    placeId = v.parse(v.nullable(rowId), placeId);
     const narrowed = sourceId
       ? ((await db.query.source.findFirst({
           where: { id: sourceId, kind },
           columns: { id: true, title: true },
+        })) ?? null)
+      : null;
+    const place = placeId
+      ? ((await db.query.place.findFirst({
+          where: { id: placeId },
+          columns: { id: true, nameRu: true, nameFi: true },
         })) ?? null)
       : null;
     const folded = foldForSearch(search);
@@ -131,6 +146,7 @@ export const getRecords = query(
         narrowed
           ? eq(table.sourceId, narrowed.id)
           : sql`${table.sourceId} in (select ${source.id} from ${source} where ${source.kind} = ${kind})`,
+        place ? eq(table.placeId, place.id) : undefined,
         folded ? sql`${table.searchText} like ${pattern} escape '\\'` : undefined,
       )!;
 
@@ -138,6 +154,7 @@ export const getRecords = query(
       .select({ kind: source.kind, records: count() })
       .from(record)
       .innerJoin(source, eq(record.sourceId, source.id))
+      .where(place ? eq(record.placeId, place.id) : undefined)
       .groupBy(source.kind);
     const counts = Object.fromEntries(
       recordKinds.map((k) => [k, totals.find((t) => t.kind === k)?.records ?? 0]),
@@ -150,6 +167,7 @@ export const getRecords = query(
     return {
       kind,
       source: narrowed,
+      place: place ? { id: place.id, names: namesOf(place) } : null,
       counts,
       total,
       page: current,
@@ -814,7 +832,7 @@ const photoHeight = v.optional(
 
 // What every kind's form posts.
 const common = {
-  // Where the list was (kind, search, page, source), or the source's page
+  // Where the list was (kind, search, page, source, locality), or the source's page
   // photo (source, photo) the form was opened from, to return there after
   // saving. The redirect is built from these, never taken whole from the
   // request.
@@ -822,6 +840,7 @@ const common = {
   returnQ: listParam(v.pipe(v.string(), v.maxLength(FIELD_MAX.search))),
   returnPage: listParam(v.pipe(v.string(), v.regex(/^[1-9]\d{0,5}$/))),
   returnSource: optionalId,
+  returnPlace: optionalId,
   returnPhoto: listParam(v.pipe(v.string(), v.regex(/^[1-9]\d{0,5}$/))),
   // Save and add next: a new record's form follows, carrying this one's
   // source and page.
@@ -1522,14 +1541,15 @@ export const saveRecord = formAction(async (formData: FormData) => {
 const marksRead = (top: number | null | undefined, bottom: number | null | undefined) =>
   top == null ? bottom == null : bottom != null && bottom > top;
 
-// The records list as a form came from it (kind, search, page, source), or
-// the source's page photo (source, photo). The redirect is built from these,
-// never taken whole from the request.
+// The records list as a form came from it (kind, search, page, source,
+// locality), or the source's page photo (source, photo). The redirect is
+// built from these, never taken whole from the request.
 const backToList = (input: {
   returnKind?: RecordKind;
   returnQ?: string;
   returnPage?: string;
   returnSource: number | null;
+  returnPlace: number | null;
   returnPhoto?: string;
 }) =>
   input.returnSource && input.returnPhoto
@@ -1539,6 +1559,7 @@ const backToList = (input: {
         q: input.returnQ || undefined,
         page: input.returnPage,
         source: input.returnSource ? String(input.returnSource) : undefined,
+        place: input.returnPlace ? String(input.returnPlace) : undefined,
       });
 
 const deletion = deletionForm({
@@ -1546,6 +1567,7 @@ const deletion = deletionForm({
   returnQ: common.returnQ,
   returnPage: common.returnPage,
   returnSource: common.returnSource,
+  returnPlace: common.returnPlace,
   returnPhoto: common.returnPhoto,
 });
 

@@ -1,4 +1,5 @@
 import {
+  For,
   Show,
   createContext,
   createEffect,
@@ -8,6 +9,8 @@ import {
   useContext,
 } from 'solid-js';
 import type { JSX } from '@solidjs/web';
+import ArrowIcon from '~icons/ri/arrow-right-line';
+import CloseIcon from '~icons/ri/close-line';
 import DeleteIcon from '~icons/ri/delete-bin-line';
 import EditIcon from '~icons/ri/pencil-line';
 import MoreIcon from '~icons/ri/more-2-fill';
@@ -17,6 +20,24 @@ import LocationPicker, { type MapMarker, parishPoints } from '~/components/locat
 import { AddLink } from '~/components/list-page';
 import { ResponsiveMenu, ResponsiveMenuItem } from '~/components/responsive-menu';
 import PlacesTabs from '~/components/places-tabs';
+import { Button } from '~/components/ui/button';
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '~/components/ui/card';
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemFooter,
+  ItemTitle,
+} from '~/components/ui/item';
 import { type PlaceMarker, getPlaceMarkers } from '~/data/places';
 import { finnishNamesShown, localName, namesOf } from '~/lib/format';
 import { m } from '~/paraglide/messages.js';
@@ -60,6 +81,7 @@ export function SharedMap(props: { children: JSX.Element }) {
         target={view()?.target}
         pointed={view()?.pointed}
         frame={view()?.frame}
+        detail={view()?.detail}
       />
       {props.children}
     </MapViewContext>
@@ -89,8 +111,8 @@ export function useMapView(view: MapView) {
  * frames what the list is about: a search's matches, else the parish
  * highlighted, else every dot, each time that changes (and on coming back
  * to the list). A click on a dot is handed to `onSelect`; `target` flies to
- * a locality and names it, `pointed` names it where it is. Call it in a
- * component body, with getters.
+ * a locality and names it, or shows it as `detail` (a MapCard) over its dot;
+ * `pointed` names it where it is. Call it in a component body, with getters.
  */
 export function usePlacesMap(view: {
   markers?: MapMarker[];
@@ -99,6 +121,7 @@ export function usePlacesMap(view: {
   highlight?: number | null;
   target?: number | null;
   pointed?: number | null;
+  detail?: () => JSX.Element;
   onSelect: (marker: MapMarker) => void;
 }) {
   const located = createMemo((): Promise<QueryData<typeof getPlaceMarkers>> => getPlaceMarkers(), {
@@ -126,6 +149,9 @@ export function usePlacesMap(view: {
     },
     get pointed() {
       return view.pointed;
+    },
+    get detail() {
+      return view.detail;
     },
     onSelect: (id) => {
       const marker = shown().find((n) => n.id === id);
@@ -182,67 +208,168 @@ export interface RowActions {
 }
 
 /**
- * A row of a places list: `children` in a button that picks the row
- * (`selected` shows it picked; pointing at it or focusing it is told to
- * `onPoint`), for admins (`actions`) a menu behind a "more" button with Edit
- * (a link) and Delete (which hands over to `onDelete`, the list's one
- * confirmation), and `more` on a line of its own under them (a link: a
- * button can't hold one). `id` marks the row for `scrollToRow`. The menu
- * (ResponsiveMenu: a dropdown, or a drawer on a phone) opens in a portal,
- * so the panel's scrolling can't clip it.
+ * A row of a places list, as shadcn's Item (small): its names (`children`)
+ * in a button that picks the row and reaches over all of it (`selected`
+ * shows it picked; pointing at it or focusing it is told to `onPoint`), what
+ * it is under them (`description`), and at its end its `badges` and, for
+ * admins (`actions`), a menu behind a "more" button with Edit (a link) and
+ * Delete (which hands over to `onDelete`, the list's one confirmation).
+ * `more` goes on a line of its own under them (a link: a button can't hold
+ * one), below lg only with `moreBelowLg` (where the map's card has it from
+ * lg up). `id` marks the row for `scrollToRow`. The menu (ResponsiveMenu: a
+ * dropdown, or a drawer on a phone) opens in a portal, so the panel's
+ * scrolling can't clip it.
  */
 export function MapListRow(props: {
   id: number;
   selected: boolean;
   onSelect: () => void;
   onPoint?: (on: boolean) => void;
+  description: JSX.Element;
+  badges?: JSX.Element;
   actions?: RowActions;
   more?: JSX.Element;
+  moreBelowLg?: boolean;
   children: JSX.Element;
 }) {
   return (
-    <li
+    <Item
+      as="li"
+      size="sm"
+      variant={props.selected ? 'muted' : 'default'}
       data-row={props.id}
-      class={[
-        'flex flex-wrap items-center gap-1 rounded-md px-2 py-2 transition-colors',
-        props.selected ? 'bg-accent text-accent-foreground' : 'hover:bg-muted/60',
-      ]}
+      class="relative"
     >
-      <button
-        type="button"
-        class="flex min-w-0 flex-1 cursor-pointer flex-col items-start gap-0.5 rounded-sm text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-        aria-pressed={props.selected ? 'true' : 'false'}
-        onClick={() => props.onSelect()}
-        onPointerEnter={() => props.onPoint?.(true)}
-        onPointerLeave={() => props.onPoint?.(false)}
-        onFocus={() => props.onPoint?.(true)}
-        onBlur={() => props.onPoint?.(false)}
-      >
-        {props.children}
-      </button>
-      <Show when={props.actions}>
-        {(actions) => (
-          <ResponsiveMenu
-            label={m.places_row_actions()}
-            icon={<MoreIcon aria-hidden="true" />}
-            size="icon-sm"
+      <ItemContent class="min-w-0">
+        <ItemTitle class="w-full">
+          {/* Stretched over the row (its ::after), under the actions. */}
+          <button
+            type="button"
+            class="min-w-0 cursor-pointer text-left outline-none after:absolute after:inset-0 after:rounded-md focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
+            aria-pressed={props.selected ? 'true' : 'false'}
+            onClick={() => props.onSelect()}
+            onPointerEnter={() => props.onPoint?.(true)}
+            onPointerLeave={() => props.onPoint?.(false)}
+            onFocus={() => props.onPoint?.(true)}
+            onBlur={() => props.onPoint?.(false)}
           >
-            <ResponsiveMenuItem href={actions().editHref} icon={<EditIcon aria-hidden="true" />}>
-              {actions().edit}
-            </ResponsiveMenuItem>
-            {/* Picked once the menu has closed: the dialog opens. */}
-            <ResponsiveMenuItem
-              variant="destructive"
-              icon={<DeleteIcon aria-hidden="true" />}
-              onSelect={() => actions().onDelete()}
+            {props.children}
+          </button>
+        </ItemTitle>
+        <ItemDescription>{props.description}</ItemDescription>
+      </ItemContent>
+      <ItemActions class="relative">
+        {props.badges}
+        <Show when={props.actions}>
+          {(actions) => (
+            <ResponsiveMenu
+              label={m.places_row_actions()}
+              icon={<MoreIcon aria-hidden="true" />}
+              size="icon-sm"
             >
-              {actions().delete}
-            </ResponsiveMenuItem>
-          </ResponsiveMenu>
+              <ResponsiveMenuItem href={actions().editHref} icon={<EditIcon aria-hidden="true" />}>
+                {actions().edit}
+              </ResponsiveMenuItem>
+              {/* Picked once the menu has closed: the dialog opens. */}
+              <ResponsiveMenuItem
+                variant="destructive"
+                icon={<DeleteIcon aria-hidden="true" />}
+                onSelect={() => actions().onDelete()}
+              >
+                {actions().delete}
+              </ResponsiveMenuItem>
+            </ResponsiveMenu>
+          )}
+        </Show>
+      </ItemActions>
+      <Show when={props.more}>
+        {(more) => (
+          <ItemFooter class={props.moreBelowLg ? 'relative lg:hidden' : 'relative'}>
+            {more()}
+          </ItemFooter>
         )}
       </Show>
-      <Show when={props.more}>{(more) => <div class="basis-full">{more()}</div>}</Show>
-    </li>
+    </Item>
+  );
+}
+
+/** A link on a picked row's line of its own: its way on (a parish's localities, a locality's records). */
+export function RowLink(props: { href: string; children: JSX.Element }) {
+  return (
+    <a
+      href={props.href}
+      class="inline-flex items-center gap-0.5 rounded-sm text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      {props.children}
+      <ArrowIcon class="size-4" aria-hidden="true" />
+    </a>
+  );
+}
+
+/**
+ * What a picked locality is, as a card over its dot on the map (the map's
+ * `detail`, from lg up): its names, what it is (`description`), `children`
+ * (MapCardFacts) and its way on (`action`, a link) in the footer. Its close
+ * button (`onClose`) lets the row go.
+ */
+export function MapCard(props: {
+  names: { ru: string; fi: string | null };
+  description: JSX.Element;
+  action?: { href: string; label: string };
+  onClose: () => void;
+  children?: JSX.Element;
+}) {
+  return (
+    <Card size="sm" role="region" aria-label={localName(props.names)}>
+      <CardHeader>
+        <CardTitle>
+          <RowNames names={props.names} />
+        </CardTitle>
+        <CardDescription>{props.description}</CardDescription>
+        <CardAction>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            aria-label={m.places_card_close()}
+            title={m.places_card_close()}
+            onClick={() => props.onClose()}
+          >
+            <CloseIcon aria-hidden="true" />
+          </Button>
+        </CardAction>
+      </CardHeader>
+      <Show when={props.children}>{(content) => <CardContent>{content()}</CardContent>}</Show>
+      <Show when={props.action}>
+        {(action) => (
+          <CardFooter>
+            <Button
+              size="sm"
+              class="w-full"
+              render={(part) => <a {...part} href={action().href} />}
+            >
+              {action().label}
+              <ArrowIcon aria-hidden="true" />
+            </Button>
+          </CardFooter>
+        )}
+      </Show>
+    </Card>
+  );
+}
+
+/** A MapCard's facts, two to a line: what each is, small, over it. */
+export function MapCardFacts(props: { facts: { label: string; value: string }[] }) {
+  return (
+    <dl class="grid grid-cols-2 gap-3">
+      <For each={props.facts}>
+        {(fact) => (
+          <div>
+            <dt class="text-xs text-muted-foreground">{fact.label}</dt>
+            <dd class="font-medium">{fact.value}</dd>
+          </div>
+        )}
+      </For>
+    </dl>
   );
 }
 
@@ -263,7 +390,9 @@ export function RowNames(props: {
   return (
     <span class="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
       <span class="font-medium">{localName(props.names)}</span>
-      <Show when={other()}>{(name) => <span class="text-muted-foreground">{name()}</span>}</Show>
+      <Show when={other()}>
+        {(name) => <span class="font-normal text-muted-foreground">{name()}</span>}
+      </Show>
       {props.children}
     </span>
   );
@@ -275,14 +404,11 @@ export const scrollToRow = (list: HTMLElement | undefined, id: number) =>
     ?.querySelector(`[data-row="${id}"]`)
     ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 
-/**
- * The bottom of a places list's panel, for admins: its Add button, in a bar as
- * tall as a form's (min-h-16).
- */
+/** The bottom of a places list's panel, for admins: its Add button, the card's width. */
 export function MapListFoot(props: { href: string; label: string }) {
   return (
-    <div class="flex min-h-16 items-center justify-center border-t bg-background/90 px-4 backdrop-blur-md">
-      <AddLink href={props.href} label={props.label} class="" />
+    <div class="border-t p-3">
+      <AddLink href={props.href} label={props.label} class="w-full" />
     </div>
   );
 }
@@ -290,7 +416,7 @@ export function MapListFoot(props: { href: string; label: string }) {
 /** The top of a places list's panel: the places tabs, then `children` (the search). */
 export function MapListHead(props: { current: 'villages' | 'parishes'; children?: JSX.Element }) {
   return (
-    <div class="flex flex-col gap-3 border-b px-4 pt-2 pb-3 lg:pt-3">
+    <div class="flex flex-col gap-3 border-b px-4 pt-2 pb-3 lg:p-3">
       <PlacesTabs current={props.current} />
       {props.children}
     </div>
