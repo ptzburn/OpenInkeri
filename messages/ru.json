@@ -44,6 +44,7 @@
   "sign_in_continue_vk": "Продолжить через VK",
   "sign_in_continue_github": "Продолжить через GitHub",
   "sign_in_first_time": "Впервые здесь? При первом входе для вас будет создана учётная запись.",
+  "sign_in_use_account": "Через аккаунт {providers}.",
   "sign_in_incomplete": "Вход не завершён. Попробуйте ещё раз.",
   "sign_in_unreachable": "Не удалось связаться с сервисом входа. Попробуйте ещё раз.",
   "sign_in_unknown_provider": "Этот способ входа недоступен.",

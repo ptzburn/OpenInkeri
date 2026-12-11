@@ -44,6 +44,7 @@
   "sign_in_continue_vk": "Continue with VK",
   "sign_in_continue_github": "Continue with GitHub",
   "sign_in_first_time": "First time here? Signing in creates your account.",
+  "sign_in_use_account": "Use your {providers} account.",
   "sign_in_incomplete": "Signing in did not complete. Try again.",
   "sign_in_unreachable": "Could not reach the sign-in service. Try again.",
   "sign_in_unknown_provider": "This way of signing in is not available.",

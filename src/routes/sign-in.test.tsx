@@ -38,11 +38,11 @@ describe('/sign-in', () => {
     store.providers = ['google', 'vk', 'github'];
     renderSignIn();
     await screen.findByRole('button', { name: 'Continue with Google' });
-    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
-      'Continue with Google',
-      'Continue with VK',
-      'Continue with GitHub',
-    ]);
+    expect(
+      screen.getAllByRole('button', { name: /^Continue with/ }).map((button) => button.textContent),
+    ).toEqual(['Continue with Google', 'Continue with VK', 'Continue with GitHub']);
+    // The card names them as the page's language lists choices.
+    expect(screen.getByText('Use your Google, VK, or GitHub account.')).toBeInTheDocument();
   });
 
   test('says when a sign-in could not start', async () => {
@@ -69,6 +69,7 @@ describe('/sign-in', () => {
     renderSignIn();
     expect(await screen.findByRole('button', { name: 'Continue with GitHub' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Continue with Google' })).not.toBeInTheDocument();
+    expect(screen.getByText('Use your GitHub account.')).toBeInTheDocument();
   });
 
   test('explains an email taken by another sign-in method', async () => {

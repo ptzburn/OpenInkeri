@@ -44,6 +44,7 @@
   "sign_in_continue_vk": "Jatka VK:lla",
   "sign_in_continue_github": "Jatka GitHubilla",
   "sign_in_first_time": "Ensimmäistä kertaa täällä? Kirjautuminen luo sinulle tilin.",
+  "sign_in_use_account": "Kirjaudu {providers} -tililläsi.",
   "sign_in_incomplete": "Kirjautuminen jäi kesken. Yritä uudelleen.",
   "sign_in_unreachable": "Kirjautumispalveluun ei saatu yhteyttä. Yritä uudelleen.",
   "sign_in_unknown_provider": "Tämä kirjautumistapa ei ole käytössä.",
