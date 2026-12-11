@@ -8,6 +8,7 @@ import { env } from 'virtual:solid-env/client';
 import Breadcrumbs from './components/breadcrumbs';
 import LanguageSwitcher from './components/language-switcher';
 import AppSidebar, { type Shortcut, SidebarToggle } from './components/sidebar';
+import SignInButton from './components/sign-in-button';
 import ThemeSwitcher from './components/theme-switcher';
 import { ToastProvider } from './components/toaster';
 import { SidebarInset, SidebarProvider } from './components/ui/sidebar';
@@ -82,7 +83,8 @@ export default function App() {
                 <SidebarInset class="min-w-0 md:overflow-clip">
                   {/* shadcn's site header, 3rem tall as dashboard-01's: the
                       sidebar's toggle, the page's breadcrumbs, and the
-                      language and theme at the end. Sticky to the top as the
+                      language and theme at the end, then Sign in for a
+                      visitor. Sticky to the top as the
                       page scrolls, under the sidebar's sheet; the panel's
                       corners round its top. */}
                   <header class="sticky top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b bg-background px-4 md:rounded-t-xl">
@@ -91,6 +93,7 @@ export default function App() {
                     <div class="ml-auto flex items-center gap-1">
                       <LanguageSwitcher size="icon-sm" />
                       <ThemeSwitcher size="icon-sm" />
+                      <SignInButton />
                     </div>
                   </header>
                   <PageLoading class="grid flex-1 place-items-center">{props.children}</PageLoading>

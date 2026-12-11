@@ -2,7 +2,7 @@ import { flush } from 'solid-js';
 import { captureArtifact } from '~/testing/capture';
 import { query } from '@solidjs/router';
 import '@solidjs/diagnostics/vitest';
-import { cleanup, fireEvent, screen } from '@solidjs/testing-library';
+import { cleanup, fireEvent, screen, waitFor } from '@solidjs/testing-library';
 import { findAlert, getAlert } from '~/testing/queries';
 import { afterEach, describe, expect, test, vi } from 'vite-plus/test';
 
@@ -11,14 +11,19 @@ import { renderAt } from '~/testing/render';
 
 // The sign-in page through the real router, with the server functions
 // replaced by a router query over the offered providers.
-const store = vi.hoisted(() => ({ providers: [] as AuthProvider[], unreachable: false }));
+const store = vi.hoisted(() => ({
+  providers: [] as AuthProvider[],
+  unreachable: false,
+  posted: [] as FormData[],
+}));
 
 vi.mock('~/data/session', async () => {
   const { formAction, query } = await import('@solidjs/router');
   return {
     getCurrentUser: query(async () => null, 'current-user'),
     getSignInProviders: query(async () => store.providers, 'sign-in-providers'),
-    signIn: formAction(async (_provider: AuthProvider, _form: FormData) => {
+    signIn: formAction(async (_provider: AuthProvider, form: FormData) => {
+      store.posted.push(form);
       if (store.unreachable) throw new Error('Could not reach the sign-in service. Try again.');
     }, 'sign-in'),
   };
@@ -27,6 +32,7 @@ vi.mock('~/data/session', async () => {
 // globals: false, so testing-library can't unmount between tests itself.
 afterEach(() => {
   store.unreachable = false;
+  store.posted = [];
   cleanup();
   query.clear();
 });
@@ -43,6 +49,22 @@ describe('/sign-in', () => {
     ).toEqual(['Continue with Google', 'Continue with VK', 'Continue with GitHub']);
     // The card names them as the page's language lists choices.
     expect(screen.getByText('Use your Google, VK, or GitHub account.')).toBeInTheDocument();
+  });
+
+  test('posts the page to come back to with the provider', async () => {
+    store.providers = ['github'];
+    renderSignIn(`?redirect=${encodeURIComponent('/records/2')}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue with GitHub' }));
+    await waitFor(() => expect(store.posted).toHaveLength(1));
+    expect(store.posted[0].get('redirect')).toBe('/records/2');
+  });
+
+  test('posts no page to come back to when none was asked for', async () => {
+    store.providers = ['github'];
+    renderSignIn();
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue with GitHub' }));
+    await waitFor(() => expect(store.posted).toHaveLength(1));
+    expect(store.posted[0].has('redirect')).toBe(false);
   });
 
   test('says when a sign-in could not start', async () => {

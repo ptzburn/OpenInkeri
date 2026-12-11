@@ -22,10 +22,12 @@ import { m } from '~/paraglide/messages.js';
 import { getLocale } from '~/paraglide/runtime.js';
 import { paths } from '~/router';
 
-// ?error= is the code better-auth sends back after a failed provider round
-// trip. The page stands on its own, without the sidebar and the header.
+// ?redirect= is the page to come back to once signed in (a guard's redirect
+// or the header's Sign in names it); ?error= is the code better-auth sends
+// back after a failed provider round trip. The page stands on its own,
+// without the sidebar and the header.
 export const route = defineFileRoute('/sign-in', {
-  search: stringParams('error'),
+  search: stringParams('error', 'redirect'),
   preload: () => void getSignInProviders(),
   info: { standalone: true },
 });
@@ -97,8 +99,12 @@ export default function SignIn() {
             </Show>
             <For each={providers()}>
               {(provider) => (
-                // Posts to the server function before JavaScript loads too.
+                // Posts to the server function before JavaScript loads too,
+                // with the page to come back to (the server checks it).
                 <form method="post" action={signIn.with(provider)}>
+                  <Show when={search.redirect}>
+                    {(back) => <input type="hidden" name="redirect" value={back()} />}
+                  </Show>
                   <Button type="submit" variant="outline" class="w-full">
                     <AuthProviderIcon provider={provider} />
                     {signInContinueLabels[provider]()}
