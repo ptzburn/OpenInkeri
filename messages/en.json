@@ -250,8 +250,66 @@
   "source_language_et": "Estonian",
   "source_language_la": "Latin",
   "sources_col_pages": "Pages",
+  "sources_col_transcribed": "Transcribed",
+  "sources_kinds_label": "Source types",
+  "sources_kind_all": "All",
+  "sources_empty_kind": "There are no sources of this type yet.",
+  "sources_no_photos": "No photos",
+  "sources_show_records": "Show records",
+  "sources_records": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} record",
+        "countPlural=*": "{count} records"
+      }
+    }
+  ],
+  "sources_pages": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} page",
+        "countPlural=*": "{count} pages"
+      }
+    }
+  ],
+  "sources_transcribed_of": [
+    {
+      "declarations": ["input count", "input done", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{done} of {count} page transcribed",
+        "countPlural=*": "{done} of {count} pages transcribed"
+      }
+    }
+  ],
   "source_missing": "There is no such source.",
-  "source_no_pages": "This source has no page photos yet.",
+  "source_add_pages": "Add pages",
+  "source_transcribe_next": "Transcribe {page}",
+  "source_stat_pages": "Pages",
+  "source_stat_pages_note": "Photos of its pages, in order",
+  "source_stat_pages_none": "No photos yet",
+  "source_stat_records": "Records",
+  "source_stat_records_note": "Transcribed from it",
+  "source_stat_transcribed": "Pages transcribed",
+  "source_stat_transcribed_note": "{percent}% of its numbered pages",
+  "source_stat_unmarked": "Not marked",
+  "source_stat_unmarked_note": "Records not marked on their page’s photo",
+  "source_tabs_label": "Source",
+  "source_tab_pages": "Pages",
+  "source_tab_about": "About",
+  "source_filter_label": "Which pages",
+  "source_filter_all": "All",
+  "source_filter_todo": "To do",
+  "source_filter_done": "Done",
+  "source_filter_none_todo": "Every numbered page has records.",
+  "source_filter_none_done": "No page has records yet.",
+  "source_empty_title": "No page photos yet",
+  "source_empty_text": "Add photos of its pages, a folder of them or a PDF of the register, to transcribe its records beside them.",
+  "source_empty_text_reader": "No one has added photos of its pages yet.",
   "source_page_label": "p. {label}",
   "source_photo_number": "photo {n}",
   "source_photo_of": "{n} of {count}",

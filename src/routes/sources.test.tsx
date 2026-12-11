@@ -22,6 +22,7 @@ const { me, sources } = vi.hoisted(() => {
     list: () => [
       {
         id: 1,
+        version: 2,
         title: 'Губаницы: список рожденных и крещенных',
         kind: 'baptisms' as const,
         parish: { ru: 'Губаницы', fi: 'Hevaa' },
@@ -31,10 +32,15 @@ const { me, sources } = vi.hoisted(() => {
         archiveReference: 'ЦГИА СПб, ф. 19, оп. 1',
         note: null,
         records: 6630,
+        // A cover and two numbered pages, the first of them transcribed.
         pages: 3,
+        numbered: 2,
+        transcribed: 1,
+        cover: '0'.padStart(32, 'a'),
       },
       {
         id: 5,
+        version: 1,
         title: 'Туутари и Хиетамяки: налогоплательщики 1696',
         kind: 'taxpayers' as const,
         parish: null,
@@ -45,6 +51,9 @@ const { me, sources } = vi.hoisted(() => {
         note: null,
         records: 0,
         pages: 0,
+        numbered: 0,
+        transcribed: 0,
+        cover: null,
       },
     ],
   };
@@ -129,8 +138,13 @@ vi.mock('~/data/sources', async () => {
             parish: row.parish,
             yearFrom: row.yearFrom,
             yearTo: row.yearTo,
+            language: row.language,
             archiveReference: row.archiveReference,
-            // The register's cover (unnumbered), then two numbered pages.
+            note: row.note,
+            records: row.records,
+            unmarked: row.records ? 1 : 0,
+            // The register's cover (unnumbered), then two numbered pages,
+            // the first with two records (see getPageRecords below).
             pages: Array.from({ length: row.pages }, (_, i) => ({
               id: 100 + i,
               position: i + 1,
@@ -138,6 +152,7 @@ vi.mock('~/data/sources', async () => {
               key: `${i}`.padStart(32, 'a'),
               width: 2500,
               height: 1900,
+              records: i === 1 ? 2 : 0,
             })),
           }
         : null;
@@ -167,7 +182,19 @@ vi.mock('~/data/sources', async () => {
 });
 
 // The records transcribed from a page: two on the register's page "1об".
+// (getRecords answers the records list's preload, as a link to it is
+// focused: nothing to show here.)
 vi.mock('~/data/records', () => ({
+  getRecords: vi.fn(async () => ({
+    kind: 'baptisms' as const,
+    source: null,
+    place: null,
+    counts: { baptisms: 0, marriages: 0, deaths: 0, households: 0, taxpayers: 0 },
+    total: 0,
+    page: 1,
+    pages: 1,
+    records: [],
+  })),
   getPageRecords: vi.fn(async (sourceId: number, label: string) => {
     const row = (id: number, child: string) => ({
       id,
@@ -220,27 +247,114 @@ afterEach(() => {
 });
 
 describe('/sources', () => {
-  test('lists the sources with their type, parish, years, language and records', async () => {
+  test('lists the sources with their type, parish, years, records and how far each is transcribed', async () => {
     renderAt('/sources');
-    const title = await screen.findByText('Губаницы: список рожденных и крещенных');
-    const row = title.closest('tr')!;
+    const table = await screen.findByRole('table');
+    const row = (await within(table).findByText('Губаницы: список рожденных и крещенных')).closest(
+      'tr',
+    )!;
     expect(row).toHaveTextContent('ЦГИА СПб, ф. 19, оп. 1');
     expect(row).toHaveTextContent('Baptisms');
     expect(row).toHaveTextContent('Hevaa');
     expect(row).toHaveTextContent('1892–1919');
-    expect(row).toHaveTextContent('Russian');
-    // The title and the count open the source's records.
+    // Its numbered pages with records: one of two.
+    expect(
+      within(row).getByRole('progressbar', { name: '1 of 2 pages transcribed' }),
+    ).toBeInTheDocument();
+    expect(row).toHaveTextContent('50%');
     // The count opens the source's records; the title, the source.
     expect(screen.getByRole('link', { name: '6630' })).toHaveAttribute('href', '/records?source=1');
     expect(
       screen.getByRole('link', { name: 'Губаницы: список рожденных и крещенных' }),
     ).toHaveAttribute('href', '/sources/1');
-    const other = screen.getByText('Туутари и Хиетамяки: налогоплательщики 1696').closest('tr')!;
+    const other = within(table)
+      .getByText('Туутари и Хиетамяки: налогоплательщики 1696')
+      .closest('tr')!;
     expect(other).toHaveTextContent('Taxpayers');
-    expect(other).toHaveTextContent('Swedish');
+    expect(other).toHaveTextContent('No photos');
+    // On a phone, a list of the same, each with its first photo.
+    const phone = screen.getAllByRole('link').filter((a) => a.dataset.slot === 'item');
+    expect(phone.map((a) => a.getAttribute('href'))).toEqual(['/sources/1', '/sources/5']);
+    expect(phone[0].querySelector('img')).toHaveAttribute(
+      'src',
+      `/api/photos/thumbs/${'0'.padStart(32, 'a')}.webp`,
+    );
+    expect(phone[0]).toHaveTextContent('6630 records · 3 pages');
     // Only admins add or edit.
     expect(screen.queryByRole('link', { name: 'Add source' })).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Edit source' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Actions' })).toBeNull();
+  });
+
+  test('the type tabs narrow the list, each counting its sources', async () => {
+    renderAt('/sources');
+    const tabs = await screen.findByRole('navigation', { name: 'Source types' });
+    await waitFor(() =>
+      expect(within(tabs).getByRole('link', { name: /^All/ })).toHaveTextContent('All2'),
+    );
+    expect(within(tabs).getByRole('link', { name: /^All/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(within(tabs).getByRole('link', { name: /^Taxpayers/ })).toHaveTextContent('Taxpayers1');
+    expect(within(tabs).getByRole('link', { name: /^Deaths/ })).toHaveTextContent('Deaths0');
+
+    fireEvent.click(within(tabs).getByRole('link', { name: /^Taxpayers/ }));
+    await waitFor(() => expect(window.location.search).toBe('?kind=taxpayers'));
+    const table = screen.getByRole('table');
+    await waitFor(() =>
+      expect(within(table).queryByText('Губаницы: список рожденных и крещенных')).toBeNull(),
+    );
+    expect(
+      within(table).getByText('Туутари и Хиетамяки: налогоплательщики 1696'),
+    ).toBeInTheDocument();
+    expect(within(tabs).getByRole('link', { name: /^Taxpayers/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+
+    fireEvent.click(within(tabs).getByRole('link', { name: /^Deaths/ }));
+    expect(await screen.findByText('There are no sources of this type yet.')).toBeInTheDocument();
+  });
+
+  test("an admin's row has a menu: its records, Edit, and Delete, which a source with records refuses", async () => {
+    me.current = { isAdmin: true };
+    renderAt('/sources');
+    const table = await screen.findByRole('table');
+    const row = (await within(table).findByText('Губаницы: список рожденных и крещенных')).closest(
+      'tr',
+    )!;
+    fireEvent.click(within(row).getByRole('button', { name: 'Actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Show records' })).toHaveAttribute(
+      'href',
+      '/records?source=1',
+    );
+    expect(screen.getByRole('menuitem', { name: 'Edit source' })).toHaveAttribute(
+      'href',
+      '/sources/1/edit',
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete source' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete source' });
+    expect(dialog).toHaveTextContent('6630');
+    expect(within(dialog).queryByRole('button', { name: 'Delete source' })).toBeNull();
+  });
+
+  test('an empty source is deleted from its menu in the list', async () => {
+    me.current = { isAdmin: true };
+    renderAt('/sources');
+    const table = await screen.findByRole('table');
+    const row = (
+      await within(table).findByText('Туутари и Хиетамяки: налогоплательщики 1696')
+    ).closest('tr')!;
+    fireEvent.click(within(row).getByRole('button', { name: 'Actions' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete source' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Delete source' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete source' }));
+    await waitFor(() => expect(sources.deleted).toHaveLength(1));
+    expect(sources.deleted[0].get('id')).toBe('5');
+    expect(sources.deleted[0].get('version')).toBe('1');
+    expect(await findToasts()).toHaveTextContent(
+      'Source “Туутари и Хиетамяки: налогоплательщики 1696” deleted.',
+    );
   });
 
   test('opening a source to edit from the list causes no diagnostics', async () => {
@@ -252,10 +366,13 @@ describe('/sources', () => {
 
     me.current = { isAdmin: true };
     renderAt('/sources');
-    await screen.findByText('Губаницы: список рожденных и крещенных');
+    await within(await screen.findByRole('table')).findByText(
+      'Губаницы: список рожденных и крещенных',
+    );
     const { artifact } = await captureArtifact(
       async () => {
-        fireEvent.click(screen.getAllByRole('link', { name: 'Edit source' })[0]);
+        fireEvent.click(screen.getAllByRole('button', { name: 'Actions' })[0]);
+        fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit source' }));
         await waitFor(() =>
           expect(field('title')).toHaveValue('Губаницы: список рожденных и крещенных'),
         );
@@ -388,19 +505,26 @@ describe('/sources', () => {
 describe('/sources/:id', () => {
   test("a click on a source's row opens it; the row's own links stay theirs", async () => {
     renderAt('/sources');
-    const row = (await screen.findByText('Губаницы: список рожденных и крещенных')).closest('tr')!;
+    const table = await screen.findByRole('table');
+    const row = (await within(table).findByText('Губаницы: список рожденных и крещенных')).closest(
+      'tr',
+    )!;
     // The photo count, beside the records count.
-    expect(row.cells[6]).toHaveTextContent('3');
+    expect(row.cells[4]).toHaveTextContent('3');
     fireEvent.click(within(row).getByText('Baptisms'));
     await waitFor(() => expect(window.location.pathname).toBe('/sources/1'));
     cleanup();
 
     me.current = { isAdmin: true };
     renderAt('/sources');
-    const again = (await screen.findByText('Губаницы: список рожденных и крещенных')).closest(
-      'tr',
-    )!;
-    fireEvent.click(within(again).getByRole('link', { name: 'Edit source' }));
+    const again = (
+      await within(await screen.findByRole('table')).findByText(
+        'Губаницы: список рожденных и крещенных',
+      )
+    ).closest('tr')!;
+    // Its menu's button is the row's own: the row stays.
+    fireEvent.click(within(again).getByRole('button', { name: 'Actions' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit source' }));
     await waitFor(() => expect(window.location.pathname).toBe('/sources/1/edit'));
   });
 
@@ -411,7 +535,8 @@ describe('/sources/:id', () => {
       name: 'Губаницы: список рожденных и крещенных',
     });
     const links = screen.getAllByRole('link').filter((a) => a.querySelector('img'));
-    expect(links.map((a) => a.textContent)).toEqual(['photo 1', 'p. 1об', 'p. 2об']);
+    expect(links.map((a) => a.textContent)).toEqual(['photo 1', 'p. 1об2', 'p. 2об']);
+    expect(within(links[1]).getByLabelText('2 records')).toBeInTheDocument();
     expect(links.map((a) => a.getAttribute('href'))).toEqual([
       '/sources/1/pages/1',
       '/sources/1/pages/2',
@@ -446,9 +571,74 @@ describe('/sources/:id', () => {
     expect(artifact).toHaveNoDiagnostics();
   });
 
-  test('a source without photos says so', async () => {
+  test('a source without photos says so; for admins, its buttons choose photos', async () => {
     renderAt('/sources/5');
-    expect(await screen.findByText('This source has no page photos yet.')).toBeInTheDocument();
+    expect(await screen.findByText('No page photos yet')).toBeInTheDocument();
+    expect(screen.getByText('No one has added photos of its pages yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add photos' })).toBeNull();
+    cleanup();
+
+    me.current = { isAdmin: true };
+    renderAt('/sources/5');
+    const pick = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {});
+    fireEvent.click(await screen.findByRole('button', { name: 'Add photos' }));
+    expect(pick.mock.contexts[0]).toBe(screen.getByLabelText('Add photos', { selector: 'input' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a folder' }));
+    expect(pick.mock.contexts[1]).toBe(
+      screen.getByLabelText('Add a folder', { selector: 'input' }),
+    );
+  });
+
+  test("a source's figures, its pages filtered by what is done, and About", async () => {
+    renderAt('/sources/1');
+    await screen.findByRole('heading', { level: 1 });
+    // A figure's card, by what it is (its description).
+    const figure = (label: string) =>
+      [...document.querySelectorAll('[data-slot=card-description]')]
+        .find((d) => d.textContent === label)!
+        .closest('[data-slot=card]')!;
+    expect(figure('Pages')).toHaveTextContent('3');
+    expect(figure('Records')).toHaveTextContent('6630');
+    expect(figure('Pages transcribed')).toHaveTextContent('1 / 2');
+    expect(figure('Pages transcribed')).toHaveTextContent('50% of its numbered pages');
+    expect(figure('Not marked')).toHaveTextContent('1');
+    expect(screen.getByRole('link', { name: 'Show records' })).toHaveAttribute(
+      'href',
+      '/records?source=1',
+    );
+    const captions = () =>
+      screen
+        .getAllByRole('link')
+        .filter((a) => a.querySelector('img'))
+        .map((a) => a.textContent);
+    fireEvent.click(screen.getByRole('button', { name: /^To do/ }));
+    await waitFor(() => expect(captions()).toEqual(['p. 2об']));
+    fireEvent.click(screen.getByRole('button', { name: /^Done/ }));
+    await waitFor(() => expect(captions()).toEqual(['p. 1об2']));
+
+    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
+    await waitFor(() =>
+      expect(screen.getByRole('tabpanel')).toHaveTextContent('Language of the original'),
+    );
+    const about = screen.getByRole('tabpanel');
+    expect(about).toHaveTextContent('Russian');
+    expect(about).toHaveTextContent('ЦГИА СПб, ф. 19, оп. 1');
+    // Readers can't add or transcribe.
+    expect(screen.queryByRole('button', { name: /Add pages/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /^Transcribe/ })).toBeNull();
+  });
+
+  test('admins go on transcribing at the page after the last one with records', async () => {
+    me.current = { isAdmin: true };
+    renderAt('/sources/1');
+    expect(await screen.findByRole('link', { name: 'Transcribe p. 2об' })).toHaveAttribute(
+      'href',
+      '/sources/1/pages/3?record=new',
+    );
+    expect(screen.getByRole('link', { name: 'Edit source' })).toHaveAttribute(
+      'href',
+      '/sources/1/edit',
+    );
   });
 
   test('a page turns by its links and the arrow keys, and zooms to full size', async () => {
@@ -572,13 +762,14 @@ describe('/sources/:id', () => {
   test('admins add photos: listed in file-name order, with the page each name gives', async () => {
     renderAt('/sources/1');
     await screen.findByRole('heading', { level: 1 });
-    expect(screen.queryByRole('button', { name: 'Add photos' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Add pages/ })).toBeNull();
     cleanup();
 
     me.current = { isAdmin: true };
     renderAt('/sources/1');
-    await screen.findByRole('button', { name: 'Add photos' });
-    expect(screen.getByRole('button', { name: 'Add a folder' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: /Add pages/ }));
+    expect(await screen.findByRole('menuitem', { name: 'Add photos' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Add a folder' })).toBeInTheDocument();
     const photo = (name: string, type = 'image/jpeg') => new File([name], name, { type });
     // A folder's other files stay out; numbers sort by value.
     fireEvent.change(screen.getByLabelText('Add photos', { selector: 'input' }), {
@@ -611,7 +802,7 @@ describe('/sources/:id', () => {
   test('uploading sends each photo with its page and hash, and says how each went', async () => {
     me.current = { isAdmin: true };
     renderAt('/sources/1');
-    await screen.findByRole('button', { name: 'Add photos' });
+    await screen.findByRole('button', { name: /Add pages/ });
     // The server: the first is added, the second is there already, the third isn't a photo.
     const answers = [
       { status: 'added', position: 4 },
@@ -671,7 +862,7 @@ describe('/sources/:id', () => {
     me.current = { isAdmin: true };
     browser.made = true;
     renderAt('/sources/1');
-    await screen.findByRole('button', { name: 'Add photos' });
+    await screen.findByRole('button', { name: /Add pages/ });
     const fetch = vi
       .spyOn(globalThis, 'fetch')
       .mockImplementation(async () => Response.json({ status: 'added', position: 1 }));
@@ -700,7 +891,7 @@ describe('/sources/:id', () => {
   test('a PDF is its pages, in its order and unnumbered; each is drawn and sent as a photo', async () => {
     me.current = { isAdmin: true };
     renderAt('/sources/1');
-    await screen.findByRole('button', { name: 'Add photos' });
+    await screen.findByRole('button', { name: /Add pages/ });
     // A two-page PDF, and one pdf.js can't read.
     const close = vi.fn();
     const hash = (page: number) => String(page).repeat(64);

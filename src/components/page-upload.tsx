@@ -7,6 +7,7 @@ import {
   createSignal,
   createStore,
   onCleanup,
+  untrack,
 } from 'solid-js';
 import FolderIcon from '~icons/ri/folder-add-line';
 import AddIcon from '~icons/ri/image-add-line';
@@ -77,6 +78,14 @@ const statusLabels: Record<Exclude<Status, 'failed'>, () => string> = {
 const isPhoto = (file: File) =>
   file.type.startsWith('image/') || /\.(heic|heif|avif)$/i.test(file.name);
 
+/** How a page's own buttons start choosing photos, in place of the upload's. */
+export interface UploadControls {
+  /** Opens the file picker: photos and PDFs. */
+  photos: () => void;
+  /** Opens the folder picker. */
+  folder: () => void;
+}
+
 /**
  * An admin's adding of page photos to source `sourceId`, on its page: Add
  * photos and Add a folder pick them, listed in file-name order with the
@@ -88,9 +97,14 @@ const isPhoto = (file: File) =>
  * it lands, so its thumbnail shows. A photo (or a
  * PDF's page) already in the source is skipped, so a folder or a PDF added
  * again after an upload stopped (Stop, or leaving the page) picks up where
- * it was. Closing the tab while uploading asks first.
+ * it was. Closing the tab while uploading asks first. With `controls` the
+ * page's own buttons choose (a menu in its header): the upload hands them
+ * its pickers and shows only its list.
  */
-export default function PageUpload(props: { sourceId: number }) {
+export default function PageUpload(props: {
+  sourceId: number;
+  controls?: (controls: UploadControls) => void;
+}) {
   const [rows, setRows] = createStore<Row[]>([]);
   const [running, setRunning] = createSignal(false, { name: 'page-upload-running' });
   // Opening the PDFs just picked, to list their pages.
@@ -115,6 +129,14 @@ export default function PageUpload(props: { sourceId: number }) {
     { name: 'page-upload-finished' },
   );
   const count = (status: Status) => rows.filter((r) => r.status === status).length;
+  // Handed over once: the page's buttons stand in for these.
+  const handOver = untrack(() => props.controls);
+  // No new choice while photos are read or sent, as the buttons are disabled then.
+  const free = () => !running() && !reading();
+  handOver?.({
+    photos: () => free() && photosInput?.click(),
+    folder: () => free() && folderInput?.click(),
+  });
 
   onCleanup(() => {
     stopping = true;
@@ -266,27 +288,29 @@ export default function PageUpload(props: { sourceId: number }) {
 
   return (
     <>
-      <div class="flex flex-wrap gap-2">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={running() || reading()}
-          onClick={() => photosInput?.click()}
-        >
-          <Show when={reading()} fallback={<AddIcon aria-hidden="true" />}>
-            <Spinner aria-hidden="true" />
-          </Show>
-          {m.source_photos_add()}
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={running() || reading()}
-          onClick={() => folderInput?.click()}
-        >
-          <FolderIcon aria-hidden="true" />
-          {m.source_photos_add_folder()}
-        </Button>
+      <div class={handOver ? 'contents' : 'flex flex-wrap gap-2'}>
+        <Show when={!handOver}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={running() || reading()}
+            onClick={() => photosInput?.click()}
+          >
+            <Show when={reading()} fallback={<AddIcon aria-hidden="true" />}>
+              <Spinner aria-hidden="true" />
+            </Show>
+            {m.source_photos_add()}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={running() || reading()}
+            onClick={() => folderInput?.click()}
+          >
+            <FolderIcon aria-hidden="true" />
+            {m.source_photos_add_folder()}
+          </Button>
+        </Show>
         <Show when={reading()}>
           <span role="status" class="self-center text-sm text-muted-foreground">
             {m.source_pdf_reading()}
