@@ -7,7 +7,7 @@
 // and remove them here (both in src/server/page-photos.ts).
 import { formAction, query } from '@solidjs/router';
 import { redirect } from '@solidjs/web';
-import { and, count, eq } from 'drizzle-orm';
+import { and, count, eq, min, sql } from 'drizzle-orm';
 import * as v from 'valibot';
 
 import { namesOf } from '~/lib/format';
@@ -52,6 +52,7 @@ import { numberPage, removePage } from '~/server/page-photos';
 // circular (see AccountData in ./account.ts).
 export interface SourceRow {
   id: number;
+  version: number;
   title: string;
   kind: RecordKind;
   parish: { ru: string; fi: string | null } | null;
@@ -63,6 +64,12 @@ export interface SourceRow {
   records: number;
   /** How many page photographs it has. */
   pages: number;
+  /** Of those, how many have a page number: the ones records are transcribed from. */
+  numbered: number;
+  /** Of those, how many have records: the pages transcribed so far. */
+  transcribed: number;
+  /** Its first photograph's key (~/lib/photos), or null without photographs. */
+  cover: string | null;
 }
 
 /** One page photograph: `key` names its copies (~/lib/photos). */
@@ -73,6 +80,8 @@ export interface SourcePageRow {
   key: string;
   width: number;
   height: number;
+  /** How many records are transcribed from it (by its page number). */
+  records: number;
 }
 
 export interface SourcePagesData {
@@ -82,7 +91,13 @@ export interface SourcePagesData {
   parish: { ru: string; fi: string | null } | null;
   yearFrom: number | null;
   yearTo: number | null;
+  language: string | null;
   archiveReference: string | null;
+  note: string | null;
+  /** How many records it holds, on a photographed page or not. */
+  records: number;
+  /** How many of those are on a photographed page but not marked on its photo. */
+  unmarked: number;
   /** In the source's order. */
   pages: SourcePageRow[];
 }
@@ -102,14 +117,29 @@ export interface SourceEditData {
   records: number;
 }
 
-/** Every source, by type and title, with its parish and how many records and page photographs it holds. */
+// Which pages of each source have records, as the records number them: one
+// pass over the records.
+const pagesWritten = () =>
+  db
+    .select({ sourceId: record.sourceId, page: record.page })
+    .from(record)
+    .groupBy(record.sourceId, record.page)
+    .as('written');
+
+/**
+ * Every source, by type and title, with its parish, how many records it
+ * holds, and its page photographs: how many, how many are numbered and how
+ * many of those have records, and the first.
+ */
 export const getSources = query(async (): Promise<SourceRow[]> => {
   'use server';
   signedIn();
+  const written = pagesWritten();
   const [sources, counts, pageCounts] = await Promise.all([
     db.query.source.findMany({
       columns: {
         id: true,
+        version: true,
         title: true,
         kind: true,
         yearFrom: true,
@@ -122,19 +152,37 @@ export const getSources = query(async (): Promise<SourceRow[]> => {
     }),
     db.select({ sourceId: record.sourceId, n: count() }).from(record).groupBy(record.sourceId),
     db
-      .select({ sourceId: sourcePage.sourceId, n: count() })
+      .select({
+        sourceId: sourcePage.sourceId,
+        n: count(),
+        numbered: count(sourcePage.label),
+        transcribed: count(written.page),
+        // SQLite takes a bare column from the row min() picked: the first photo's.
+        cover: sourcePage.key,
+        first: min(sourcePage.position),
+      })
       .from(sourcePage)
+      .leftJoin(
+        written,
+        and(eq(written.sourceId, sourcePage.sourceId), eq(written.page, sourcePage.label)),
+      )
       .groupBy(sourcePage.sourceId),
   ]);
   const records = new Map(counts.map((row) => [row.sourceId, row.n]));
-  const pages = new Map(pageCounts.map((row) => [row.sourceId, row.n]));
+  const pages = new Map(pageCounts.map((row) => [row.sourceId, row]));
   return sources
-    .map(({ parish, ...s }) => ({
-      ...s,
-      parish: namesOf(parish),
-      records: records.get(s.id) ?? 0,
-      pages: pages.get(s.id) ?? 0,
-    }))
+    .map(({ parish, ...s }) => {
+      const photos = pages.get(s.id);
+      return {
+        ...s,
+        parish: namesOf(parish),
+        records: records.get(s.id) ?? 0,
+        pages: photos?.n ?? 0,
+        numbered: photos?.numbered ?? 0,
+        transcribed: photos?.transcribed ?? 0,
+        cover: photos?.cover ?? null,
+      };
+    })
     .sort(
       (a, b) =>
         recordKinds.indexOf(a.kind) - recordKinds.indexOf(b.kind) ||
@@ -142,31 +190,65 @@ export const getSources = query(async (): Promise<SourceRow[]> => {
     );
 }, 'sources');
 
-/** One source with its page photographs, in order, for its pages, or null if there is none. */
+/**
+ * One source with its page photographs, in order, each with how many
+ * records are transcribed from it, and how many records it holds and how
+ * many of those on a photographed page aren't marked on it; or null if there
+ * is no such source.
+ */
 export const getSourcePages = query(async (id: number): Promise<SourcePagesData | null> => {
   'use server';
   signedIn();
-  const row = await db.query.source.findFirst({
-    where: { id: v.parse(rowId, id) },
-    columns: {
-      id: true,
-      title: true,
-      kind: true,
-      yearFrom: true,
-      yearTo: true,
-      archiveReference: true,
-    },
-    with: {
-      parish: { columns: { nameRu: true, nameFi: true } },
-      pages: {
-        columns: { id: true, position: true, label: true, key: true, width: true, height: true },
-        orderBy: { position: 'asc' },
+  id = v.parse(rowId, id);
+  const [row, written] = await Promise.all([
+    db.query.source.findFirst({
+      where: { id },
+      columns: {
+        id: true,
+        title: true,
+        kind: true,
+        yearFrom: true,
+        yearTo: true,
+        language: true,
+        archiveReference: true,
+        note: true,
       },
-    },
-  });
+      with: {
+        parish: { columns: { nameRu: true, nameFi: true } },
+        pages: {
+          columns: { id: true, position: true, label: true, key: true, width: true, height: true },
+          orderBy: { position: 'asc' },
+        },
+      },
+    }),
+    // Its records by page, and how many of each aren't marked on a photo.
+    db
+      .select({
+        page: record.page,
+        n: count(),
+        unmarked: count(sql`case when ${record.photoTop} is null then 1 end`),
+      })
+      .from(record)
+      .where(eq(record.sourceId, id))
+      .groupBy(record.page),
+  ]);
   if (!row) return null;
-  const { parish, ...rest } = row;
-  return { ...rest, parish: namesOf(parish) };
+  const byPage = new Map(written.map((w) => [w.page, w]));
+  const labels = new Set(row.pages.map((page) => page.label));
+  const { parish, pages, ...rest } = row;
+  return {
+    ...rest,
+    parish: namesOf(parish),
+    records: written.reduce((sum, w) => sum + w.n, 0),
+    unmarked: written.reduce(
+      (sum, w) => sum + (w.page !== null && labels.has(w.page) ? w.unmarked : 0),
+      0,
+    ),
+    pages: pages.map((page) => ({
+      ...page,
+      records: page.label === null ? 0 : (byPage.get(page.label)?.n ?? 0),
+    })),
+  };
 }, 'source-pages');
 
 async function loadSource(id: number) {

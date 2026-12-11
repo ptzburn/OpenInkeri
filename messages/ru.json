@@ -252,8 +252,72 @@
   "source_language_et": "Эстонский",
   "source_language_la": "Латынь",
   "sources_col_pages": "Страницы",
+  "sources_col_transcribed": "Расшифровано",
+  "sources_kinds_label": "Типы источников",
+  "sources_kind_all": "Все",
+  "sources_empty_kind": "Источников этого типа пока нет.",
+  "sources_no_photos": "Нет фото",
+  "sources_show_records": "Показать записи",
+  "sources_records": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} запись",
+        "countPlural=few": "{count} записи",
+        "countPlural=many": "{count} записей",
+        "countPlural=*": "{count} записи"
+      }
+    }
+  ],
+  "sources_pages": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} страница",
+        "countPlural=few": "{count} страницы",
+        "countPlural=many": "{count} страниц",
+        "countPlural=*": "{count} страницы"
+      }
+    }
+  ],
+  "sources_transcribed_of": [
+    {
+      "declarations": ["input count", "input done", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Расшифровано {done} из {count} страницы",
+        "countPlural=few": "Расшифровано {done} из {count} страниц",
+        "countPlural=many": "Расшифровано {done} из {count} страниц",
+        "countPlural=*": "Расшифровано {done} из {count} страниц"
+      }
+    }
+  ],
   "source_missing": "Такого источника нет.",
-  "source_no_pages": "Фотографий страниц этого источника пока нет.",
+  "source_add_pages": "Добавить страницы",
+  "source_transcribe_next": "Расшифровать {page}",
+  "source_stat_pages": "Страницы",
+  "source_stat_pages_note": "Фото его страниц по порядку",
+  "source_stat_pages_none": "Фото пока нет",
+  "source_stat_records": "Записи",
+  "source_stat_records_note": "Расшифровано из него",
+  "source_stat_transcribed": "Расшифровано страниц",
+  "source_stat_transcribed_note": "{percent}% нумерованных страниц",
+  "source_stat_unmarked": "Не отмечены",
+  "source_stat_unmarked_note": "Записи, не отмеченные на фото своей страницы",
+  "source_tabs_label": "Источник",
+  "source_tab_pages": "Страницы",
+  "source_tab_about": "Об источнике",
+  "source_filter_label": "Какие страницы",
+  "source_filter_all": "Все",
+  "source_filter_todo": "Не расшифрованы",
+  "source_filter_done": "Расшифрованы",
+  "source_filter_none_todo": "На всех нумерованных страницах есть записи.",
+  "source_filter_none_done": "Ни на одной странице пока нет записей.",
+  "source_empty_title": "Фото страниц пока нет",
+  "source_empty_text": "Добавьте фото его страниц, папку с ними или PDF книги, чтобы расшифровывать записи рядом с ними.",
+  "source_empty_text_reader": "Фото его страниц пока никто не добавил.",
   "source_page_label": "с. {label}",
   "source_photo_number": "фото {n}",
   "source_photo_of": "{n} из {count}",

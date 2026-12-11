@@ -250,8 +250,66 @@
   "source_language_et": "Viro",
   "source_language_la": "Latina",
   "sources_col_pages": "Sivut",
+  "sources_col_transcribed": "Litteroitu",
+  "sources_kinds_label": "Lähdetyypit",
+  "sources_kind_all": "Kaikki",
+  "sources_empty_kind": "Tämän tyyppisiä lähteitä ei vielä ole.",
+  "sources_no_photos": "Ei kuvia",
+  "sources_show_records": "Näytä merkinnät",
+  "sources_records": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} merkintä",
+        "countPlural=*": "{count} merkintää"
+      }
+    }
+  ],
+  "sources_pages": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} sivu",
+        "countPlural=*": "{count} sivua"
+      }
+    }
+  ],
+  "sources_transcribed_of": [
+    {
+      "declarations": ["input count", "input done", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Litteroitu {done}/{count} sivu",
+        "countPlural=*": "Litteroitu {done}/{count} sivua"
+      }
+    }
+  ],
   "source_missing": "Tällaista lähdettä ei ole.",
-  "source_no_pages": "Tämän lähteen sivuista ei ole vielä kuvia.",
+  "source_add_pages": "Lisää sivuja",
+  "source_transcribe_next": "Litteroi {page}",
+  "source_stat_pages": "Sivut",
+  "source_stat_pages_note": "Sivujen kuvat järjestyksessä",
+  "source_stat_pages_none": "Ei vielä kuvia",
+  "source_stat_records": "Merkinnät",
+  "source_stat_records_note": "Siitä litteroitu",
+  "source_stat_transcribed": "Litteroidut sivut",
+  "source_stat_transcribed_note": "{percent} % numeroiduista sivuista",
+  "source_stat_unmarked": "Merkitsemättä",
+  "source_stat_unmarked_note": "Merkinnät, joita ei ole merkitty sivun kuvaan",
+  "source_tabs_label": "Lähde",
+  "source_tab_pages": "Sivut",
+  "source_tab_about": "Tietoja",
+  "source_filter_label": "Mitkä sivut",
+  "source_filter_all": "Kaikki",
+  "source_filter_todo": "Tekemättä",
+  "source_filter_done": "Valmiit",
+  "source_filter_none_todo": "Kaikilla numeroiduilla sivuilla on merkintöjä.",
+  "source_filter_none_done": "Millään sivulla ei vielä ole merkintöjä.",
+  "source_empty_title": "Sivujen kuvia ei vielä ole",
+  "source_empty_text": "Lisää sen sivujen kuvat, kansio niistä tai kirjan PDF, niin merkinnät voi litteroida niiden vierellä.",
+  "source_empty_text_reader": "Kukaan ei ole vielä lisännyt sen sivujen kuvia.",
   "source_page_label": "s. {label}",
   "source_photo_number": "kuva {n}",
   "source_photo_of": "{n}/{count}",
