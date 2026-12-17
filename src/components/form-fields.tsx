@@ -310,9 +310,11 @@ export function TextInput(props: {
         inputmode={props.inputmode}
         class="peer"
         aria-invalid={ariaInvalid(props.invalid)}
-        onInput={(event) => {
-          setValue(event.currentTarget.value);
-          props.onInput?.(event.currentTarget.value);
+        // UI SDK's Input is controlled through onValueChange: a value set
+        // from onInput is undone as it is typed.
+        onValueChange={(typed) => {
+          setValue(typed);
+          props.onInput?.(typed);
         }}
       />
       <FieldError fault={props.invalid} error={props.error} />
@@ -490,8 +492,8 @@ export function TextListField(props: {
           maxlength={props.maxlength}
           aria-label={props.inputLabel}
           aria-invalid={ariaInvalid(props.invalid)}
-          onInput={(event) => {
-            setDraft(event.currentTarget.value);
+          onValueChange={(typed) => {
+            setDraft(typed);
             setRepeated(null);
           }}
           onKeyDown={(event) => {
