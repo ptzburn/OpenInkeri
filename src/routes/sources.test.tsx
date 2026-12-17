@@ -25,6 +25,7 @@ const { me, sources } = vi.hoisted(() => {
         version: 2,
         title: 'Губаницы: список рожденных и крещенных',
         kind: 'baptisms' as const,
+        parishId: 5,
         parish: { ru: 'Губаницы', fi: 'Hevaa' },
         yearFrom: 1892,
         yearTo: 1919,
@@ -43,6 +44,7 @@ const { me, sources } = vi.hoisted(() => {
         version: 1,
         title: 'Туутари и Хиетамяки: налогоплательщики 1696',
         kind: 'taxpayers' as const,
+        parishId: null,
         parish: null,
         yearFrom: 1696,
         yearTo: 1696,
@@ -64,16 +66,23 @@ vi.mock('~/data/session', () => ({
   getCurrentUser: vi.fn(async () => me.current),
   requireAdmin: vi.fn(async () => !!me.current?.isAdmin),
 }));
-vi.mock('~/data/parishes', () => ({
-  getParishOptions: vi.fn(async () => [
-    {
-      id: 5,
-      name: { ru: 'Губаницы', fi: 'Hevaa' },
-      spellings: ['Губаницы', 'Hevaa'],
-      church: null,
-    },
-  ]),
-}));
+// A router query, as the real one is, so a preload's answer is cached.
+vi.mock('~/data/parishes', async () => {
+  const { query } = await import('@solidjs/router');
+  return {
+    getParishOptions: query(
+      async () => [
+        {
+          id: 5,
+          name: { ru: 'Губаницы', fi: 'Hevaa' },
+          spellings: ['Губаницы', 'Hevaa'],
+          church: null,
+        },
+      ],
+      'parish-options',
+    ),
+  };
+});
 // A PDF's pages, without pdf.js: jsdom has no canvas to draw them on. A
 // test gives openPdf the pages a PDF has, or makes it refuse one.
 const { pdfs } = vi.hoisted(() => ({
@@ -109,32 +118,16 @@ vi.mock('~/data/sources', async () => {
   const { redirect } = await import('@solidjs/web');
   return {
     getSources: vi.fn(async () => sources.list()),
-    getSourceEdit: vi.fn(async (id: number) => {
-      const row = sources.list().find((s) => s.id === id);
-      return row
-        ? {
-            id: row.id,
-            version: 2,
-            title: row.title,
-            kind: row.kind,
-            parishId: row.parish ? 5 : null,
-            archiveReference: row.archiveReference,
-            yearFrom: row.yearFrom,
-            yearTo: row.yearTo,
-            language: row.language,
-            note: row.note,
-            records: row.records,
-          }
-        : null;
-    }),
     getSourcePages: query(async (id: number) => {
       sourcePages.reads++;
       const row = sources.list().find((s) => s.id === id);
       return row
         ? {
             id: row.id,
+            version: row.version,
             title: row.title,
             kind: row.kind,
+            parishId: row.parishId,
             parish: row.parish,
             yearFrom: row.yearFrom,
             yearTo: row.yearTo,
@@ -158,11 +151,11 @@ vi.mock('~/data/sources', async () => {
         : null;
     }, 'source-pages'),
     // Like the server: a new source opens on its page (here the empty
-    // list's, 5), an edit returns to the list.
+    // list's, 5), an edit stays where it was made.
     saveSource: formAction(async (form: FormData) => {
       if (sources.failWith) throw sources.failWith;
       sources.saved.push(form);
-      throw redirect(form.get('id') ? '/sources' : '/sources/5');
+      if (!form.get('id')) throw redirect('/sources/5');
     }, 'save-source'),
     deleteSource: formAction(async (form: FormData) => {
       sources.deleted.push(form);
@@ -246,15 +239,22 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// A row of the list's table, by its source's title.
+const rowOf = async (title: string) =>
+  (await within(await screen.findByRole('table')).findByText(title)).closest('tr')!;
+
+// Opens a menu by its button, and picks an item from it.
+const pick = async (button: HTMLElement, item: string | RegExp) => {
+  fireEvent.click(button);
+  fireEvent.click(await screen.findByRole('menuitem', { name: item }));
+};
+
 describe('/sources', () => {
   test('lists the sources with their type, parish, years, records and how far each is transcribed', async () => {
     renderAt('/sources');
-    const table = await screen.findByRole('table');
-    const row = (await within(table).findByText('Губаницы: список рожденных и крещенных')).closest(
-      'tr',
-    )!;
+    const row = await rowOf('Губаницы: список рожденных и крещенных');
     expect(row).toHaveTextContent('ЦГИА СПб, ф. 19, оп. 1');
-    expect(row).toHaveTextContent('Baptisms');
+    expect(row.cells[1]).toHaveTextContent('Baptisms');
     expect(row).toHaveTextContent('Hevaa');
     expect(row).toHaveTextContent('1892–1919');
     // Its numbered pages with records: one of two.
@@ -267,11 +267,11 @@ describe('/sources', () => {
     expect(
       screen.getByRole('link', { name: 'Губаницы: список рожденных и крещенных' }),
     ).toHaveAttribute('href', '/sources/1');
-    const other = within(table)
-      .getByText('Туутари и Хиетамяки: налогоплательщики 1696')
-      .closest('tr')!;
-    expect(other).toHaveTextContent('Taxpayers');
+    const other = await rowOf('Туутари и Хиетамяки: налогоплательщики 1696');
+    expect(other.cells[1]).toHaveTextContent('Taxpayers');
     expect(other).toHaveTextContent('No photos');
+    // How many there are, beside the heading.
+    expect(screen.getByRole('heading', { level: 1 }).nextElementSibling).toHaveTextContent('2');
     // On a phone, a list of the same, each with its first photo.
     const phone = screen.getAllByRole('link').filter((a) => a.dataset.slot === 'item');
     expect(phone.map((a) => a.getAttribute('href'))).toEqual(['/sources/1', '/sources/5']);
@@ -281,7 +281,7 @@ describe('/sources', () => {
     );
     expect(phone[0]).toHaveTextContent('6630 records · 3 pages');
     // Only admins add or edit.
-    expect(screen.queryByRole('link', { name: 'Add source' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add source' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Actions' })).toBeNull();
   });
 
@@ -316,23 +316,80 @@ describe('/sources', () => {
     expect(await screen.findByText('There are no sources of this type yet.')).toBeInTheDocument();
   });
 
+  test('the search and the filters narrow the list, kept in the URL; the counts follow them', async () => {
+    renderAt('/sources');
+    await rowOf('Губаницы: список рожденных и крещенных');
+    const tabs = screen.getByRole('navigation', { name: 'Source types' });
+    const titles = () =>
+      [...screen.getByRole('table').querySelectorAll('tbody tr')].map(
+        (row) => (row as HTMLTableRowElement).cells[0].querySelector('a')!.textContent,
+      );
+
+    // How far each is transcribed: the register is under way.
+    const { artifact } = await captureArtifact(
+      async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Progress' }));
+        fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: /^In progress/ }));
+        await waitFor(() => expect(window.location.search).toBe('?progress=started'));
+        await waitFor(() => expect(titles()).toEqual(['Губаницы: список рожденных и крещенных']));
+        flush();
+      },
+      { scenario: 'sources-filter-progress' },
+    );
+    expect(artifact).toHaveNoDiagnostics();
+    expect(screen.getByRole('menuitemcheckbox', { name: /^In progress/ })).toBeChecked();
+    // The tabs count what the filters leave, and keep them.
+    expect(within(tabs).getByRole('link', { name: /^All/ })).toHaveTextContent('All1');
+    expect(within(tabs).getByRole('link', { name: /^Taxpayers/ })).toHaveTextContent('Taxpayers0');
+    expect(within(tabs).getByRole('link', { name: /^Baptisms/ })).toHaveAttribute(
+      'href',
+      '/sources?kind=baptisms&progress=started',
+    );
+    // A facet counts as though its own filter were off, the others on.
+    fireEvent.click(screen.getByRole('button', { name: /^Years/ }));
+    const decades = await screen.findAllByRole('menuitemcheckbox', { name: /0s/ });
+    expect(decades.map((item) => item.textContent)).toEqual([
+      '1690s0',
+      '1890s1',
+      '1900s1',
+      '1910s1',
+    ]);
+
+    // Reset clears the filters; the search narrows by title or archive reference.
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    await waitFor(() => expect(window.location.search).toBe(''));
+    await waitFor(() => expect(titles()).toHaveLength(2));
+    const search = screen.getByRole('searchbox', { name: 'Search sources' });
+    fireEvent.input(search, { target: { value: 'ф. 19' } });
+    fireEvent.submit(search.closest('form')!);
+    await waitFor(() => expect(titles()).toEqual(['Губаницы: список рожденных и крещенных']));
+    expect(new URLSearchParams(window.location.search).get('q')).toBe('ф. 19');
+
+    // A parish, by its name in the reader's language.
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    await waitFor(() => expect(titles()).toHaveLength(2));
+    fireEvent.click(screen.getByRole('button', { name: 'Parish' }));
+    fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: /^Hevaa/ }));
+    await waitFor(() => expect(window.location.search).toBe('?parish=5'));
+    await waitFor(() => expect(titles()).toEqual(['Губаницы: список рожденных и крещенных']));
+    expect(screen.getByRole('button', { name: /^Parish/ })).toHaveTextContent('Hevaa');
+  });
+
+  test('filters nothing matches say so', async () => {
+    renderAt('/sources?progress=done');
+    expect(await screen.findByText('No sources match these filters.')).toBeInTheDocument();
+  });
+
   test("an admin's row has a menu: its records, Edit, and Delete, which a source with records refuses", async () => {
     me.current = { isAdmin: true };
     renderAt('/sources');
-    const table = await screen.findByRole('table');
-    const row = (await within(table).findByText('Губаницы: список рожденных и крещенных')).closest(
-      'tr',
-    )!;
+    const row = await rowOf('Губаницы: список рожденных и крещенных');
     fireEvent.click(within(row).getByRole('button', { name: 'Actions' }));
     expect(await screen.findByRole('menuitem', { name: 'Show records' })).toHaveAttribute(
       'href',
       '/records?source=1',
     );
-    expect(screen.getByRole('menuitem', { name: 'Edit source' })).toHaveAttribute(
-      'href',
-      '/sources/1/edit',
-    );
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete source' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete source…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Delete source' });
     expect(dialog).toHaveTextContent('6630');
     expect(within(dialog).queryByRole('button', { name: 'Delete source' })).toBeNull();
@@ -341,12 +398,8 @@ describe('/sources', () => {
   test('an empty source is deleted from its menu in the list', async () => {
     me.current = { isAdmin: true };
     renderAt('/sources');
-    const table = await screen.findByRole('table');
-    const row = (
-      await within(table).findByText('Туутари и Хиетамяки: налогоплательщики 1696')
-    ).closest('tr')!;
-    fireEvent.click(within(row).getByRole('button', { name: 'Actions' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete source' }));
+    const row = await rowOf('Туутари и Хиетамяки: налогоплательщики 1696');
+    await pick(within(row).getByRole('button', { name: 'Actions' }), 'Delete source…');
     const dialog = await screen.findByRole('dialog', { name: 'Delete source' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete source' }));
     await waitFor(() => expect(sources.deleted).toHaveLength(1));
@@ -357,22 +410,13 @@ describe('/sources', () => {
     );
   });
 
-  test('opening a source to edit from the list causes no diagnostics', async () => {
-    // A first visit loads the edit page's code; the capture is the second.
-    me.current = { isAdmin: true };
-    renderAt('/sources/1/edit');
-    await waitFor(() => expect(field('title')).toBeTruthy());
-    cleanup();
-
+  test('a source is edited in a dialog from its row, which shows its parish by name, linked', async () => {
     me.current = { isAdmin: true };
     renderAt('/sources');
-    await within(await screen.findByRole('table')).findByText(
-      'Губаницы: список рожденных и крещенных',
-    );
+    const row = await rowOf('Губаницы: список рожденных и крещенных');
     const { artifact } = await captureArtifact(
       async () => {
-        fireEvent.click(screen.getAllByRole('button', { name: 'Actions' })[0]);
-        fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit source' }));
+        await pick(within(row).getByRole('button', { name: 'Actions' }), 'Edit source…');
         await waitFor(() =>
           expect(field('title')).toHaveValue('Губаницы: список рожденных и крещенных'),
         );
@@ -381,19 +425,32 @@ describe('/sources', () => {
       { scenario: 'sources-open-edit' },
     );
     expect(artifact).toHaveNoDiagnostics();
+    const dialog = screen.getByRole('dialog', { name: 'Edit source' });
+    expect(within(dialog).getByRole('textbox', { name: /^Title/ })).toBe(field('title'));
+    expect(field('parishText')).toHaveValue('Hevaa'); // English shows the Finnish name
+    expect(field('parishId')).toHaveValue('5');
+
+    // Saved, it closes with a toast, and the list stays.
+    fireEvent.input(field('title')!, { target: { value: 'Губаницы: крещения' } });
+    fireEvent.submit(field('title')!.closest('form')!);
+    await waitFor(() => expect(sources.saved).toHaveLength(1));
+    expect(sources.saved[0].get('id')).toBe('1');
+    expect(await findToasts()).toHaveTextContent('Source “Губаницы: крещения” saved.');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(window.location.pathname).toBe('/sources');
   });
 
   test('a new source starts empty and is saved with what was typed', async () => {
     me.current = { isAdmin: true };
     renderAt('/sources');
-    fireEvent.click(await screen.findByRole('link', { name: 'Add source' }));
-    await screen.findByRole('heading', { level: 1, name: 'New source' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Add source' }));
+    await screen.findByRole('dialog', { name: 'New source' });
     await waitFor(() => expect(field('title')).toBeTruthy());
     expect(field('id')).toHaveValue('');
     fireEvent.input(field('title')!, { target: { value: 'Губаницы: венчания 1920-х' } });
     fireEvent.change(field('kind')!, { target: { value: 'marriages' } });
     fireEvent.input(field('yearFrom')!, { target: { value: '1920' } });
-    fireEvent.submit(document.querySelector('main form') as HTMLFormElement);
+    fireEvent.submit(field('title')!.closest('form')!);
 
     // On to its page, where its photos are added.
     await waitFor(() => expect(window.location.pathname).toBe('/sources/5'));
@@ -406,7 +463,8 @@ describe('/sources', () => {
 
   test('the parish is typed by name; one not known yet is added with the source', async () => {
     me.current = { isAdmin: true };
-    renderAt('/sources/new');
+    renderAt('/sources');
+    fireEvent.click(await screen.findByRole('button', { name: 'Add source' }));
     await waitFor(() => expect(field('parishText')).toBeTruthy());
     expect(field('parishId')).toHaveValue('');
     fireEvent.input(field('title')!, { target: { value: 'Туутари: крещения' } });
@@ -434,30 +492,24 @@ describe('/sources', () => {
     expect(saved.get('parishNew.church')).toBe('on');
   });
 
-  test('an existing source shows its parish by name, linked', async () => {
-    me.current = { isAdmin: true };
-    renderAt('/sources/1/edit');
-    await waitFor(() => expect(field('title')).toBeTruthy());
-    expect(field('parishText')).toHaveValue('Hevaa'); // English shows the Finnish name
-    expect(field('parishId')).toHaveValue('5');
-  });
-
-  test('a refused save says why under the fields at fault', async () => {
+  test('a refused save keeps the dialog open and says why under the fields at fault', async () => {
     me.current = { isAdmin: true };
     sources.failWith = {
       message: 'Check the marked fields.',
       fields: { yearTo: 'The first year is after the last.', archiveReference: '' },
     };
-    renderAt('/sources/5/edit');
+    renderAt('/sources');
+    const row = await rowOf('Туутари и Хиетамяки: налогоплательщики 1696');
+    await pick(within(row).getByRole('button', { name: 'Actions' }), 'Edit source…');
     await waitFor(() => expect(field('title')).toBeTruthy());
     // Each field's error waits, hidden, for the browser or the server.
     expect(field('yearFrom')!.nextElementSibling).toHaveTextContent('Four digits, e.g. 1895');
     expect(field('yearFrom')!.nextElementSibling).toHaveAttribute('data-slot', 'field-error');
     expect(field('yearFrom')!.nextElementSibling).toHaveClass('hidden');
-    fireEvent.submit(document.querySelector('main form') as HTMLFormElement);
+    fireEvent.submit(field('title')!.closest('form')!);
 
     expect(await findAlert()).toHaveTextContent('Check the marked fields.');
-    expect(window.location.pathname).toBe('/sources/5/edit');
+    expect(screen.getByRole('dialog', { name: 'Edit source' })).toBeInTheDocument();
     expect(field('yearTo')).toHaveAttribute('aria-invalid', 'true');
     expect(field('yearTo')!.nextElementSibling).toHaveTextContent(
       'The first year is after the last.',
@@ -465,40 +517,6 @@ describe('/sources', () => {
     // No reason of the server's own: the field's own error says it.
     expect(field('archiveReference')!.nextElementSibling).toHaveTextContent('Check this value.');
     expect(field('yearFrom')).not.toHaveAttribute('aria-invalid');
-  });
-
-  test('a source with records keeps its type and cannot be deleted', async () => {
-    me.current = { isAdmin: true };
-    renderAt('/sources/1/edit');
-    await waitFor(() =>
-      expect(field('title')).toHaveValue('Губаницы: список рожденных и крещенных'),
-    );
-    // The type is shown but fixed; it posts from a hidden field.
-    const select = document.querySelector('select:disabled');
-    expect(select).toHaveValue('baptisms');
-    expect(document.querySelector('input[type=hidden][name=kind]')).toHaveValue('baptisms');
-    expect(
-      screen.getByText(
-        'This source still has 6630 records. Delete them or move them to another source first.',
-      ),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Delete source' })).toBeDisabled();
-  });
-
-  test('an empty source can be deleted', async () => {
-    me.current = { isAdmin: true };
-    renderAt('/sources/5/edit');
-    await waitFor(() => expect(field('title')).toBeTruthy());
-    expect(field('kind')).toHaveValue('taxpayers');
-    fireEvent.click(screen.getByRole('button', { name: 'Delete source' }));
-    fireEvent.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete source' }),
-    );
-    await waitFor(() => expect(window.location.pathname).toBe('/sources'));
-    expect(sources.deleted[0].get('id')).toBe('5');
-    expect(await findToasts()).toHaveTextContent(
-      'Source “Туутари и Хиетамяки: налогоплательщики 1696” deleted.',
-    );
   });
 });
 
@@ -523,9 +541,9 @@ describe('/sources/:id', () => {
       )
     ).closest('tr')!;
     // Its menu's button is the row's own: the row stays.
-    fireEvent.click(within(again).getByRole('button', { name: 'Actions' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit source' }));
-    await waitFor(() => expect(window.location.pathname).toBe('/sources/1/edit'));
+    await pick(within(again).getByRole('button', { name: 'Actions' }), 'Edit source…');
+    await screen.findByRole('dialog', { name: 'Edit source' });
+    expect(window.location.pathname).toBe('/sources');
   });
 
   test("a source's pages are thumbnails in order", async () => {
@@ -616,16 +634,18 @@ describe('/sources/:id', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Done/ }));
     await waitFor(() => expect(captions()).toEqual(['p. 1об2']));
 
-    fireEvent.click(screen.getByRole('tab', { name: 'About' }));
-    await waitFor(() =>
-      expect(screen.getByRole('tabpanel')).toHaveTextContent('Language of the original'),
-    );
-    const about = screen.getByRole('tabpanel');
-    expect(about).toHaveTextContent('Russian');
-    expect(about).toHaveTextContent('ЦГИА СПб, ф. 19, оп. 1');
-    // Readers can't add or transcribe.
+    // About, beside the figures: the rest of what the source is.
+    const about = screen
+      .getByRole('heading', { name: 'About' })
+      .closest<HTMLElement>('[data-slot=card]')!;
+    expect(about).toHaveTextContent('LanguageRussian');
+    expect(about).toHaveTextContent('Archive referenceЦГИА СПб, ф. 19, оп. 1');
+    expect(about).toHaveTextContent('Notes—');
+    // Readers can't add, transcribe or edit.
     expect(screen.queryByRole('button', { name: /Add pages/ })).toBeNull();
     expect(screen.queryByRole('link', { name: /^Transcribe/ })).toBeNull();
+    expect(within(about).queryByRole('button', { name: 'Edit' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Source actions' })).toBeNull();
   });
 
   test('admins go on transcribing at the page after the last one with records', async () => {
@@ -635,9 +655,65 @@ describe('/sources/:id', () => {
       'href',
       '/sources/1/pages/3?record=new',
     );
-    expect(screen.getByRole('link', { name: 'Edit source' })).toHaveAttribute(
-      'href',
-      '/sources/1/edit',
+  });
+
+  test('a source is edited from its About card and stays on its page', async () => {
+    me.current = { isAdmin: true };
+    renderAt('/sources/1');
+    const about = (await screen.findByRole('heading', { name: 'About' })).closest<HTMLElement>(
+      '[data-slot=card]',
+    )!;
+    fireEvent.click(within(about).getByRole('button', { name: 'Edit' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit source' });
+    expect(dialog).toHaveTextContent('Губаницы: список рожденных и крещенных');
+    await waitFor(() =>
+      expect(field('title')).toHaveValue('Губаницы: список рожденных и крещенных'),
+    );
+    fireEvent.input(field('archiveReference')!, { target: { value: 'ЦГИА СПб, ф. 19, оп. 2' } });
+    fireEvent.submit(field('title')!.closest('form')!);
+    await waitFor(() => expect(sources.saved).toHaveLength(1));
+    expect(sources.saved[0].get('archiveReference')).toBe('ЦГИА СПб, ф. 19, оп. 2');
+    expect(await findToasts()).toHaveTextContent(
+      'Source “Губаницы: список рожденных и крещенных” saved.',
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(window.location.pathname).toBe('/sources/1');
+  });
+
+  test('a source with records keeps its type and cannot be deleted', async () => {
+    me.current = { isAdmin: true };
+    renderAt('/sources/1');
+    await pick(await screen.findByRole('button', { name: 'Source actions' }), 'Edit source…');
+    await waitFor(() =>
+      expect(field('title')).toHaveValue('Губаницы: список рожденных и крещенных'),
+    );
+    // The type is shown but fixed; it posts from a hidden field.
+    const select = document.querySelector('select:disabled');
+    expect(select).toHaveValue('baptisms');
+    expect(document.querySelector('input[type=hidden][name=kind]')).toHaveValue('baptisms');
+    expect(screen.getByText("The type can't change while the source has records.")).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await pick(screen.getByRole('button', { name: 'Source actions' }), 'Delete source…');
+    const dialog = await screen.findByRole('dialog', { name: 'Delete source' });
+    expect(dialog).toHaveTextContent(
+      'This source still has 6630 records. Delete them or move them to another source first.',
+    );
+    expect(within(dialog).queryByRole('button', { name: 'Delete source' })).toBeNull();
+  });
+
+  test('an empty source is deleted from its page', async () => {
+    me.current = { isAdmin: true };
+    renderAt('/sources/5');
+    await pick(await screen.findByRole('button', { name: 'Source actions' }), 'Delete source…');
+    const dialog = await screen.findByRole('dialog', { name: 'Delete source' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete source' }));
+    await waitFor(() => expect(window.location.pathname).toBe('/sources'));
+    expect(sources.deleted[0].get('id')).toBe('5');
+    expect(sources.deleted[0].get('version')).toBe('1');
+    expect(await findToasts()).toHaveTextContent(
+      'Source “Туутари и Хиетамяки: налогоплательщики 1696” deleted.',
     );
   });
 
@@ -967,14 +1043,14 @@ describe('/sources/:id', () => {
   test('admins remove a photo, told what happens to the records on its page', async () => {
     renderAt('/sources/1/pages/2');
     await screen.findByRole('complementary', { name: "This page's records" });
-    expect(screen.queryByRole('button', { name: 'Remove photo' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Photo actions' })).toBeNull();
     cleanup();
 
     me.current = { isAdmin: true };
     renderAt('/sources/1/pages/2');
     const column = await screen.findByRole('complementary', { name: "This page's records" });
     await within(column).findByText('Виктор');
-    fireEvent.click(screen.getByRole('button', { name: 'Remove photo' }));
+    await pick(screen.getByRole('button', { name: 'Photo actions' }), 'Remove photo…');
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent(
       'Removes this photo and its thumbnail from the source. The pages after it move up by one. ' +

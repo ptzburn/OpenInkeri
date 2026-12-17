@@ -16,8 +16,18 @@ import { TableBox } from '~/components/list-page';
 import { type PageBody, canvasBody, photoBody } from '~/components/page-copies';
 import { type PdfPages, isPdf, openPdf, sha256 } from '~/components/pdf-pages';
 import { Button } from '~/components/ui/button';
-import { Card, CardContent } from '~/components/ui/card';
+import { Badge } from '~/components/ui/badge';
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '~/components/ui/card';
 import { Input } from '~/components/ui/input';
+import { Progress } from '~/components/ui/progress';
 import { Spinner } from '~/components/ui/spinner';
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from '~/components/ui/table';
 import { getSourcePages } from '~/data/sources';
@@ -129,6 +139,8 @@ export default function PageUpload(props: {
     { name: 'page-upload-finished' },
   );
   const count = (status: Status) => rows.filter((r) => r.status === status).length;
+  // How many have been dealt with: sent, or told why not.
+  const handled = () => rows.length - waiting() - count('uploading');
   // Handed over once: the page's buttons stand in for these.
   const handOver = untrack(() => props.controls);
   // No new choice while photos are read or sent, as the buttons are disabled then.
@@ -338,9 +350,27 @@ export default function PageUpload(props: {
       </div>
       <Show when={rows.length}>
         <section aria-label={m.source_photos_add()}>
-          <Card size="sm">
-            <CardContent class="flex flex-col gap-3">
-              <p class="text-sm text-muted-foreground">{m.source_photos_hint()}</p>
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                <h2>{m.source_photos_adding({ count: rows.length })}</h2>
+              </CardTitle>
+              <CardDescription>{m.source_photos_hint()}</CardDescription>
+              <Show when={running() || finished()}>
+                <CardAction>
+                  <Badge variant="outline" class="tabular-nums">
+                    {m.source_photos_progress({ done: handled(), count: rows.length })}
+                  </Badge>
+                </CardAction>
+              </Show>
+            </CardHeader>
+            <CardContent class="flex flex-col gap-4">
+              <Show when={running() || finished()}>
+                <Progress
+                  value={Math.round((100 * handled()) / rows.length)}
+                  aria-label={m.source_photos_progress({ done: handled(), count: rows.length })}
+                />
+              </Show>
               <TableBox>
                 <TableHeader>
                   <TableRow>
@@ -369,7 +399,7 @@ export default function PageUpload(props: {
                         <TableCell
                           class={cn({
                             'text-destructive': row().status === 'failed',
-                            'text-emerald-600 dark:text-emerald-500': row().status === 'added',
+                            'text-emerald-700 dark:text-emerald-500': row().status === 'added',
                             'text-muted-foreground': row().status === 'waiting',
                           })}
                         >
@@ -387,6 +417,8 @@ export default function PageUpload(props: {
                   </For>
                 </TableBody>
               </TableBox>
+            </CardContent>
+            <CardFooter class="flex-wrap gap-3 border-t">
               <Show when={finished()}>
                 <p role="status" class="text-sm">
                   {m.source_photos_done({
@@ -396,7 +428,7 @@ export default function PageUpload(props: {
                   })}
                 </p>
               </Show>
-              <div class="flex flex-wrap justify-end gap-2">
+              <div class="ml-auto flex flex-wrap justify-end gap-2">
                 <Show
                   when={running()}
                   fallback={
@@ -424,7 +456,7 @@ export default function PageUpload(props: {
                   </Button>
                 </Show>
               </div>
-            </CardContent>
+            </CardFooter>
           </Card>
         </section>
       </Show>

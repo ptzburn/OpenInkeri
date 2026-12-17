@@ -11,6 +11,7 @@ import GridIcon from '~icons/ri/layout-grid-line';
 import ZoomInIcon from '~icons/ri/zoom-in-line';
 import ZoomOutIcon from '~icons/ri/zoom-out-line';
 import RemoveIcon from '~icons/ri/delete-bin-line';
+import MoreIcon from '~icons/ri/more-fill';
 
 import type { QueryData } from '~/lib/query-data';
 import { useCanEdit } from '~/components/list-page';
@@ -23,6 +24,12 @@ import { DeleteDialog, FormActions, TextInput, useEditForm } from '~/components/
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { ButtonGroup, ButtonGroupText } from '~/components/ui/button-group';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu';
 import {
   type SourcePageRow,
   deleteSourcePage,
@@ -511,21 +518,36 @@ function PageLink(props: { href: string | undefined; label: string; children: JS
   );
 }
 
-// An admin's removal of the photo shown, once confirmed: the pages after it
-// move up, and the `records` transcribed from it stay, as the dialog says.
+// An admin's removal of the photo shown, from the toolbar's menu once
+// confirmed: the pages after it move up, and the `records` transcribed from
+// it stay, as the dialog says. In a menu, so the destructive action isn't a
+// button among the photo's tools.
 function RemovePhoto(props: { page: SourcePageRow; records: number }) {
   const [open, setOpen] = createSignal(false, { name: 'remove-photo-open' });
   return (
     <>
-      <Button
-        variant="destructive"
-        size="sm"
-        title={m.source_photo_remove()}
-        onClick={() => setOpen(true)}
-      >
-        <RemoveIcon aria-hidden="true" />
-        <span class={toolLabel}>{m.source_photo_remove()}</span>
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          render={(part) => (
+            <Button
+              {...part}
+              variant="ghost"
+              size="icon-sm"
+              aria-label={m.source_page_more()}
+              title={m.source_page_more()}
+            />
+          )}
+        >
+          <MoreIcon aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" class="w-48">
+          {/* Picked once the menu has closed: the dialog opens. */}
+          <DropdownMenuItem variant="destructive" onSelect={() => setOpen(true)}>
+            <RemoveIcon aria-hidden="true" />
+            {m.source_photo_remove_menu()}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <DeleteDialog
         action={deleteSourcePage}
         id={props.page.id}

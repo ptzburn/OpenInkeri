@@ -164,12 +164,6 @@ declare module "virtual:file-routes" {
       $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/sign-in"), Extract<"route", keyof typeof import("./src/routes/sign-in")>>>;
     },
     {
-      path: "/sources/:id/edit";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/sources/[id]/edit"), Extract<"default", keyof typeof import("./src/routes/sources/[id]/edit")>>>;
-      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/sources/[id]/edit"), Extract<"route", keyof typeof import("./src/routes/sources/[id]/edit")>>>;
-    },
-    {
       path: "/sources/:id/";
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/sources/[id]/index"), Extract<"default", keyof typeof import("./src/routes/sources/[id]/index")>>>;
@@ -186,12 +180,6 @@ declare module "virtual:file-routes" {
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/sources/index"), Extract<"default", keyof typeof import("./src/routes/sources/index")>>>;
       $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/sources/index"), Extract<"route", keyof typeof import("./src/routes/sources/index")>>>;
-    },
-    {
-      path: "/sources/new";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/sources/new"), Extract<"default", keyof typeof import("./src/routes/sources/new")>>>;
-      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/sources/new"), Extract<"route", keyof typeof import("./src/routes/sources/new")>>>;
     },
     {
       path: "/users";
@@ -334,14 +322,6 @@ declare module "virtual:file-routes" {
       children?: undefined;
     },
     {
-      path: "/sources/new";
-      id: "/sources/new";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/sources/new"), Extract<"default", keyof typeof import("./src/routes/sources/new")>>>;
-      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/sources/new"), Extract<"route", keyof typeof import("./src/routes/sources/new")>>>;
-      children?: undefined;
-    },
-    {
       path: "/records/:id/";
       id: "/records/:id/";
       page: true;
@@ -371,14 +351,6 @@ declare module "virtual:file-routes" {
       page: true;
       $component: FileRouteLazyRef<Pick<typeof import("./src/routes/records/[id]/edit"), Extract<"default", keyof typeof import("./src/routes/records/[id]/edit")>>>;
       $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/records/[id]/edit"), Extract<"route", keyof typeof import("./src/routes/records/[id]/edit")>>>;
-      children?: undefined;
-    },
-    {
-      path: "/sources/:id/edit";
-      id: "/sources/:id/edit";
-      page: true;
-      $component: FileRouteLazyRef<Pick<typeof import("./src/routes/sources/[id]/edit"), Extract<"default", keyof typeof import("./src/routes/sources/[id]/edit")>>>;
-      $$route: FileRouteEagerRef<Pick<typeof import("./src/routes/sources/[id]/edit"), Extract<"route", keyof typeof import("./src/routes/sources/[id]/edit")>>>;
       children?: undefined;
     },
     {
