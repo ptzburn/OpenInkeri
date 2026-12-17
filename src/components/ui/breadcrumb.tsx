@@ -1,6 +1,8 @@
-// Inline SVG icons from Lucide (https://lucide.dev), ISC License, Copyright (c) Lucide Icons and Contributors.
+// (App) Remix icons (~icons/ri), the app's own, in place of the registry's inline Lucide ones.
 import { dynamic, type ComponentProps, type ValidComponent, type JSX } from '@solidjs/web';
 import { isStatic, createContext, omit, useContext, type Accessor } from 'solid-js';
+import ChevronRightIcon from '~icons/ri/arrow-right-s-line';
+import MoreIcon from '~icons/ri/more-line';
 
 import { cn } from '~/lib/utils';
 
@@ -113,22 +115,7 @@ const BreadcrumbSeparator = <T extends ValidComponent = 'span'>(
       role="presentation"
       {...others}
     >
-      {props.children ?? separator?.() ?? (
-        <svg
-          width="24"
-          height="24"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          aria-hidden="true"
-          class=""
-        >
-          <path d="m9 18 6-6-6-6" />
-        </svg>
-      )}
+      {props.children ?? separator?.() ?? <ChevronRightIcon aria-hidden="true" />}
     </Comp>
   );
 };
@@ -143,21 +130,7 @@ const BreadcrumbEllipsis = (props: BreadcrumbEllipsisProps) => (
     {...props}
     class={cn('size-5 [&>svg]:size-4 flex items-center justify-center', props.class)}
   >
-    <svg
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="1" />
-      <circle cx="19" cy="12" r="1" />
-      <circle cx="5" cy="12" r="1" />
-    </svg>
+    <MoreIcon aria-hidden="true" />
     <span class="sr-only">More</span>
   </span>
 );

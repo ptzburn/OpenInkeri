@@ -1,7 +1,8 @@
-// Inline SVG icons from Lucide (https://lucide.dev), ISC License, Copyright (c) Lucide Icons and Contributors.
+// (App) Remix icons (~icons/ri), the app's own, in place of the registry's inline Lucide ones.
 import { type ComponentProps } from '@solidjs/web';
 import * as DialogPrimitive from '@ui-sdk/solid/dialog';
 import { omit, Show, type Component } from 'solid-js';
+import CloseIcon from '~icons/ri/close-line';
 
 import { cn } from '~/lib/utils';
 import { Button } from '~/components/ui/button';
@@ -51,20 +52,7 @@ const DialogContent = (props: DialogContentProps) => {
 
             class="absolute top-4 right-4"
           >
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M18 6 6 18" />
-              <path d="m6 6 12 12" />
-            </svg>
+            <CloseIcon aria-hidden="true" />
             <span class="sr-only">Close</span>
           </DialogPrimitive.DialogClose>
         </Show>
