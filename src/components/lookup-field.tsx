@@ -251,7 +251,7 @@ export function LookupField(props: {
             autocomplete="off"
             maxlength={props.maxlength ?? FIELD_MAX.text}
             aria-invalid={ariaInvalid(props.invalid(props.textName))}
-            onInput={(e) => typed(e.currentTarget.value)}
+            onValueChange={typed}
             onFocus={box.show}
             onClick={box.show}
             onBlur={box.close}

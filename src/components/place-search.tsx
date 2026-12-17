@@ -197,7 +197,7 @@ export default function PlaceSearch(props: {
             autocomplete="off"
             maxlength={FIELD_MAX.search}
             placeholder={m.place_search_placeholder()}
-            onInput={(e) => typed(e.currentTarget.value)}
+            onValueChange={typed}
             onFocus={box.show}
             onClick={box.show}
             onBlur={box.close}

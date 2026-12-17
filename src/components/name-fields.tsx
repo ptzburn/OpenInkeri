@@ -185,17 +185,19 @@ function NameInput(props: {
   onInput: (text: string, form: HTMLFormElement | null) => void;
 }) {
   const id = createUniqueId();
+  let input: HTMLInputElement | undefined;
   return (
     <Field class="@3xl:col-span-2">
       <FieldLabel for={id}>{props.label}</FieldLabel>
       <Input
+        ref={(el) => (input = el)}
         id={id}
         name={props.name}
         value={props.value}
         maxlength={FIELD_MAX.text}
         class="peer"
         aria-invalid={ariaInvalid(props.invalid)}
-        onInput={(e) => props.onInput(e.currentTarget.value, e.currentTarget.form)}
+        onValueChange={(typed) => props.onInput(typed, input?.form ?? null)}
       />
       <FieldError fault={props.invalid} />
     </Field>
@@ -219,7 +221,7 @@ function NamePartInput(props: {
         aria-label={props.label}
         class="peer h-8"
         aria-invalid={ariaInvalid(props.invalid)}
-        onInput={(e) => props.onInput(e.currentTarget.value)}
+        onValueChange={(typed) => props.onInput(typed)}
       />
       <FieldError fault={props.invalid} />
     </div>

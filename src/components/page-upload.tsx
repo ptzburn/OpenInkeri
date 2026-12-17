@@ -363,9 +363,7 @@ export default function PageUpload(props: {
                             maxlength={FIELD_MAX.line}
                             disabled={row().status !== 'waiting'}
                             aria-label={`${m.record_edit_page()}: ${row().name}`}
-                            onInput={(event) =>
-                              update(row().id, { label: event.currentTarget.value })
-                            }
+                            onValueChange={(label) => update(row().id, { label })}
                           />
                         </TableCell>
                         <TableCell
