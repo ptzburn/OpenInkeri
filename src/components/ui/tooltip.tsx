@@ -26,7 +26,19 @@ const TooltipContent = (props: TooltipContentProps) => {
         {...others}
       >
         {props.children}
-        <TooltipPrimitive.TooltipArrow class="size-2.5 translate-y-[calc(-50%-2px)] rotate-45 rounded-[2px] z-50 bg-foreground fill-foreground" />
+        {/* (App) The arrow on the edge facing the trigger, half out of it:
+            UI SDK places it only along that edge (left or top) and marks
+            the side with data-side, so each side sets which edge. Behind
+            the text it may reach under. */}
+        <TooltipPrimitive.TooltipArrow
+          class={cn(
+            'size-2.5 rotate-45 rounded-[2px] -z-10 bg-foreground fill-foreground',
+            'data-[side=top]:top-full data-[side=top]:-translate-y-[calc(50%+2px)]',
+            'data-[side=bottom]:bottom-full data-[side=bottom]:translate-y-[calc(50%+2px)]',
+            'data-[side=left]:left-full data-[side=left]:-translate-x-[calc(50%+2px)]',
+            'data-[side=right]:right-full data-[side=right]:translate-x-[calc(50%+2px)]',
+          )}
+        />
       </TooltipPrimitive.TooltipContent>
     </>
   );
