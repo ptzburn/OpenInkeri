@@ -1,15 +1,15 @@
 import { type BeforeLeaveEventArgs, useBeforeLeave } from '@solidjs/router';
 import { createSignal, onSettled } from 'solid-js';
 
-import {
-  ResponsiveDialog,
-  ResponsiveDialogContent,
-  ResponsiveDialogDescription,
-  ResponsiveDialogFooter,
-  ResponsiveDialogHeader,
-  ResponsiveDialogTitle,
-} from '~/components/responsive-dialog';
 import { Button } from '~/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '~/components/ui/dialog';
 import { m } from '~/paraglide/messages.js';
 
 // What a form would post, to compare: its text values in order (an edit form
@@ -22,7 +22,7 @@ const snapshot = (form: HTMLFormElement) =>
  * inside the form, it compares what the form would post with what it posted
  * as it settled (loaded), so a change typed and undone is no change, and
  * what the map or a lookup set counts like anything typed. Leaving within
- * the app (a link, Cancel, the browser's Back) asks in a dialog (a drawer
+ * the app (a link, Cancel, the browser's Back) asks in a dialog (a sheet
  * on a phone), as the Delete section does: Stay (also Escape), or Leave
  * without saving.
  * Closing or reloading the tab gets the browser's own warning, the only one
@@ -80,13 +80,13 @@ export default function LeaveGuard() {
     // No box of its own (the form may be a grid). The dialog is in a portal;
     // its buttons are plain buttons, so the form posts nothing.
     <span ref={(el) => (anchor = el)} class="contents">
-      <ResponsiveDialog open={open()} onOpenChange={(next) => !next && stay()}>
-        <ResponsiveDialogContent>
-          <ResponsiveDialogHeader>
-            <ResponsiveDialogTitle>{m.form_leave_title()}</ResponsiveDialogTitle>
-            <ResponsiveDialogDescription>{m.form_leave_text()}</ResponsiveDialogDescription>
-          </ResponsiveDialogHeader>
-          <ResponsiveDialogFooter>
+      <Dialog open={open()} onOpenChange={(next) => !next && stay()}>
+        <DialogContent showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>{m.form_leave_title()}</DialogTitle>
+            <DialogDescription>{m.form_leave_text()}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
             <Button variant="outline" onClick={stay}>
               {m.form_leave_stay()}
             </Button>
@@ -100,9 +100,9 @@ export default function LeaveGuard() {
             >
               {m.form_leave_go()}
             </Button>
-          </ResponsiveDialogFooter>
-        </ResponsiveDialogContent>
-      </ResponsiveDialog>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </span>
   );
 }

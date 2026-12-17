@@ -672,11 +672,12 @@ export default function LocationPicker(props: {
     { name: 'map-places' },
   );
 
-  // A drag on the map moves the map, never a drawer it is in (data-no-drag).
+  // A drag on the map moves the map, never a sheet it is in (UI SDK skips a
+  // drag that starts in [data-drawer-no-drag]).
   return (
     <div
       ref={(el) => (container = el)}
-      data-no-drag
+      data-drawer-no-drag
       class={['w-full overflow-hidden bg-muted', props.class ?? 'h-72']}
     >
       <Show when={unsupported()}>

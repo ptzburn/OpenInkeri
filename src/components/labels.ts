@@ -13,6 +13,7 @@ import type {
   SourceLanguage,
 } from '~/lib/record-kinds';
 import type { EditedRole } from '~/lib/record-people';
+import type { UserRole } from '~/lib/user-roles';
 import type { PersonaRole } from '~/server/database/schema';
 import { m } from '~/paraglide/messages.js';
 
@@ -120,4 +121,15 @@ export const signInContinueLabels: Labels<AuthProvider> = {
   google: m.sign_in_continue_google,
   vk: m.sign_in_continue_vk,
   github: m.sign_in_continue_github,
+};
+
+export const userRoleLabels: Labels<UserRole> = {
+  user: m.user_role_user,
+  admin: m.user_role_admin,
+};
+
+/** What each role may do, under its label in the role dialog. */
+export const userRoleTexts: Labels<UserRole> = {
+  user: m.user_role_user_text,
+  admin: m.user_role_admin_text,
 };

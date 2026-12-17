@@ -3,15 +3,6 @@ import { For, Show, createMemo, createSignal, createUniqueId, untrack } from 'so
 import type { JSX } from '@solidjs/web';
 import CloseIcon from '~icons/ri/close-line';
 
-import {
-  ResponsiveDialog,
-  ResponsiveDialogBody,
-  ResponsiveDialogContent,
-  ResponsiveDialogDescription,
-  ResponsiveDialogFooter,
-  ResponsiveDialogHeader,
-  ResponsiveDialogTitle,
-} from '~/components/responsive-dialog';
 import { Alert, AlertDescription } from '~/components/ui/alert';
 import { Badge } from '~/components/ui/badge';
 import {
@@ -23,6 +14,14 @@ import {
   CardTitle,
 } from '~/components/ui/card';
 import { Button } from '~/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '~/components/ui/dialog';
 import { ButtonGroup } from '~/components/ui/button-group';
 import { Checkbox } from '~/components/ui/checkbox';
 import {
@@ -606,7 +605,7 @@ export function CheckboxField(props: {
 }
 
 /**
- * The confirmation of a delete (a dialog, or a drawer on a phone), for an
+ * The confirmation of a delete (a dialog, or a sheet on a phone), for an
  * action whose form posts `id`, `version` (for a row that has one) and
  * `confirm=on`: its title and text, what still depends on the row (`inUse`,
  * which leaves only Cancel), Cancel (also Escape, a click outside, a swipe
@@ -638,12 +637,12 @@ export function DeleteDialog<U>(props: {
   useFormDone(action, isThisForm, () => toast(props.deleted));
 
   return (
-    <ResponsiveDialog open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
-      <ResponsiveDialogContent>
-        <ResponsiveDialogHeader>
-          <ResponsiveDialogTitle>{props.title}</ResponsiveDialogTitle>
-          <ResponsiveDialogDescription>{props.text}</ResponsiveDialogDescription>
-        </ResponsiveDialogHeader>
+    <Dialog open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
+      <DialogContent showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>{props.title}</DialogTitle>
+          <DialogDescription>{props.text}</DialogDescription>
+        </DialogHeader>
         {/* While the delete is in flight the router marks the form
             aria-busy. Its parts lay out as the dialog's own. */}
         <form method="post" action={action} class="group contents">
@@ -654,14 +653,14 @@ export function DeleteDialog<U>(props: {
           <input type="hidden" name="confirm" value="on" />
           {props.children}
           <Show when={props.inUse || error()}>
-            <ResponsiveDialogBody>
+            <div class="flex flex-col gap-3">
               <Show when={props.inUse}>
                 {(message) => <FormAlert warning>{message()}</FormAlert>}
               </Show>
               <Show when={error()}>{(error) => <FormAlert>{error().message}</FormAlert>}</Show>
-            </ResponsiveDialogBody>
+            </div>
           </Show>
-          <ResponsiveDialogFooter>
+          <DialogFooter>
             <Button variant="outline" onClick={() => props.onOpenChange(false)}>
               {m.form_cancel()}
             </Button>
@@ -671,10 +670,10 @@ export function DeleteDialog<U>(props: {
                 {props.title}
               </Button>
             </Show>
-          </ResponsiveDialogFooter>
+          </DialogFooter>
         </form>
-      </ResponsiveDialogContent>
-    </ResponsiveDialog>
+      </DialogContent>
+    </Dialog>
   );
 }
 

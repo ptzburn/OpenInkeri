@@ -13,6 +13,14 @@
    (src/data/theme.ts) and the header's toggle flips. */
 @import './solid-ui.css';
 
+/* How a dialog or a menu presents this time it opens: UI SDK's
+   presentation="auto" (the registry's Dialog and DropdownMenu default to it)
+   makes it a bottom sheet on a small touch screen, and marks its content
+   data-presentation="sheet". `sheet:` styles that content, `not-sheet:` the
+   centred dialog or the popover, `in-sheet:` what a sheet holds. */
+@custom-variant sheet (&[data-presentation='sheet']);
+@custom-variant in-sheet (:where([data-presentation='sheet']) &);
+
 /* Native controls and scrollbars in the dark theme's colours too. */
 .dark {
   color-scheme: dark;

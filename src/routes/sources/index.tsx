@@ -24,13 +24,16 @@ import ListPage, {
   useListBusy,
 } from '~/components/list-page';
 import { NavTab, NavTabs } from '~/components/nav-tabs';
-import {
-  ResponsiveMenu,
-  ResponsiveMenuItem,
-  ResponsiveMenuSeparator,
-} from '~/components/responsive-menu';
 import { sourceRecordsHref, transcribedPercent } from '~/components/source-links';
 import { Badge } from '~/components/ui/badge';
+import { Button } from '~/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu';
 import {
   Item,
   ItemActions,
@@ -268,30 +271,39 @@ function SourceTableRow(props: { source: SourceRow; actions?: SourceActions }) {
       <Show when={props.actions}>
         {(actions) => (
           <TableCell class="w-10 text-right">
-            <ResponsiveMenu
-              label={m.records_col_actions()}
-              icon={<MoreIcon aria-hidden="true" />}
-              size="icon-sm"
-            >
-              <ResponsiveMenuItem
-                href={sourceRecordsHref(props.source)}
-                icon={<RecordsIcon aria-hidden="true" />}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={(part) => (
+                  <Button
+                    {...part}
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={m.records_col_actions()}
+                    title={m.records_col_actions()}
+                  />
+                )}
               >
-                {m.sources_show_records()}
-              </ResponsiveMenuItem>
-              <ResponsiveMenuItem href={actions().editHref} icon={<EditIcon aria-hidden="true" />}>
-                {m.source_edit_open()}
-              </ResponsiveMenuItem>
-              <ResponsiveMenuSeparator />
-              {/* Picked once the menu has closed: the dialog opens. */}
-              <ResponsiveMenuItem
-                variant="destructive"
-                icon={<DeleteIcon aria-hidden="true" />}
-                onSelect={() => actions().onDelete()}
-              >
-                {m.source_delete()}
-              </ResponsiveMenuItem>
-            </ResponsiveMenu>
+                <MoreIcon aria-hidden="true" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" class="w-48">
+                <DropdownMenuItem
+                  render={(part) => <a {...part} href={sourceRecordsHref(props.source)} />}
+                >
+                  <RecordsIcon aria-hidden="true" />
+                  {m.sources_show_records()}
+                </DropdownMenuItem>
+                <DropdownMenuItem render={(part) => <a {...part} href={actions().editHref} />}>
+                  <EditIcon aria-hidden="true" />
+                  {m.source_edit_open()}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {/* Picked once the menu has closed: the dialog opens. */}
+                <DropdownMenuItem variant="destructive" onSelect={() => actions().onDelete()}>
+                  <DeleteIcon aria-hidden="true" />
+                  {m.source_delete()}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </TableCell>
         )}
       </Show>

@@ -17,11 +17,16 @@ import type { QueryData } from '~/lib/query-data';
 import { recordKindLabels, sourceLanguageLabels } from '~/components/labels';
 import { useCanEdit } from '~/components/list-page';
 import PageUpload, { type UploadControls } from '~/components/page-upload';
-import { ResponsiveMenu, ResponsiveMenuItem } from '~/components/responsive-menu';
 import { sourceRecordsHref, transcribedPercent } from '~/components/source-links';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '~/components/ui/card';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu';
 import {
   Empty,
   EmptyContent,
@@ -172,32 +177,27 @@ function SourceView(props: { source: SourcePagesData; canEdit: boolean }) {
             >
               <EditIcon aria-hidden="true" />
             </Button>
-            <ResponsiveMenu
-              label={m.source_add_pages()}
-              renderTrigger={(part) => (
-                <Button {...part} variant={next() ? 'outline' : 'default'} size="sm" />
-              )}
-              icon={
-                <>
-                  <AddIcon aria-hidden="true" />
-                  {m.source_add_pages()}
-                  <ChevronIcon aria-hidden="true" />
-                </>
-              }
-            >
-              <ResponsiveMenuItem
-                icon={<ImageAddIcon aria-hidden="true" />}
-                onSelect={() => upload?.photos()}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={(part) => (
+                  <Button {...part} variant={next() ? 'outline' : 'default'} size="sm" />
+                )}
               >
-                {m.source_photos_add()}
-              </ResponsiveMenuItem>
-              <ResponsiveMenuItem
-                icon={<FolderIcon aria-hidden="true" />}
-                onSelect={() => upload?.folder()}
-              >
-                {m.source_photos_add_folder()}
-              </ResponsiveMenuItem>
-            </ResponsiveMenu>
+                <AddIcon aria-hidden="true" />
+                {m.source_add_pages()}
+                <ChevronIcon aria-hidden="true" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" class="w-56">
+                <DropdownMenuItem onSelect={() => upload?.photos()}>
+                  <ImageAddIcon aria-hidden="true" />
+                  {m.source_photos_add()}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => upload?.folder()}>
+                  <FolderIcon aria-hidden="true" />
+                  {m.source_photos_add_folder()}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <Show when={next()}>
               {(page) => (
                 <Button

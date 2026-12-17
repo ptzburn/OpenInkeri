@@ -2,11 +2,11 @@
 // with vitest's expect, including their types.
 import '@testing-library/jest-dom/vitest';
 
-// jsdom has no matchMedia. The width queries the app asks (shadcn's md for
-// a dialog or a drawer, a menu or a drawer; the map's lg) are answered for
-// the window's width, jsdom's 1024px unless a test sets innerWidth, so the
-// tests see the desktop layout. Nothing changes after: a test that resizes
-// renders afresh.
+// jsdom has no matchMedia. The width queries the app asks (the map's lg;
+// UI SDK's for a sheet, which a dialog or a menu becomes on a phone) are
+// answered for the window's width, jsdom's 1024px unless a test sets
+// innerWidth, so the tests see the desktop layout. Nothing changes after: a
+// test that resizes renders afresh.
 // (jsdom defines window.matchMedia as an accessor that answers undefined, so
 // it's replaced by defining the property, not by assigning it.)
 if (typeof window !== 'undefined' && typeof window.matchMedia !== 'function') {
