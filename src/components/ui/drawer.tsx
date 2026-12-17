@@ -30,10 +30,19 @@ export function DrawerContent(
       <DrawerPrimitive.DrawerContent
         {...props}
         class={cn(
-          'flex h-auto flex-col bg-popover text-sm text-popover-foreground data-[side=bottom]:rounded-t-xl data-[side=bottom]:border-t data-[side=left]:rounded-r-xl data-[side=left]:border-r data-[side=right]:rounded-l-xl data-[side=right]:border-l data-[side=top]:rounded-b-xl data-[side=top]:border-b flex max-h-[90svh] flex-col data-[side=left]:max-w-sm data-[side=right]:max-w-sm',
+          'group/drawer-content flex h-auto flex-col bg-popover text-sm text-popover-foreground data-[side=bottom]:rounded-t-xl data-[side=bottom]:border-t data-[side=left]:rounded-r-xl data-[side=left]:border-r data-[side=right]:rounded-l-xl data-[side=right]:border-l data-[side=top]:rounded-b-xl data-[side=top]:border-b flex max-h-[90svh] flex-col data-[side=left]:max-w-sm data-[side=right]:max-w-sm',
           props.class,
         )}
-      />
+      >
+        {/* (App) shadcn's bar atop a bottom sheet, saying it can be swiped
+            away. Decorative: with one resting height there is nothing for
+            DrawerHandle, a button that steps through snap points, to do. */}
+        <div
+          aria-hidden="true"
+          class="mx-auto mt-4 hidden h-2 w-[100px] shrink-0 rounded-full bg-muted group-data-[side=bottom]/drawer-content:block"
+        />
+        {props.children}
+      </DrawerPrimitive.DrawerContent>
     </>
   );
 }
