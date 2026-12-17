@@ -6,18 +6,17 @@ import DeviceIcon from '~icons/ri/computer-line';
 
 import { BusySpinner, FormAlert, useFormDone, useFormErrors } from '~/components/form-fields';
 import { userRoleLabels, userRoleTexts } from '~/components/labels';
-import {
-  ResponsiveDialog,
-  ResponsiveDialogBody,
-  ResponsiveDialogContent,
-  ResponsiveDialogDescription,
-  ResponsiveDialogFooter,
-  ResponsiveDialogHeader,
-  ResponsiveDialogTitle,
-} from '~/components/responsive-dialog';
 import { useToast } from '~/components/toaster';
 import { Alert, AlertDescription, AlertTitle } from '~/components/ui/alert';
 import { Button } from '~/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '~/components/ui/dialog';
 import {
   Field,
   FieldContent,
@@ -45,7 +44,7 @@ import { userRoles } from '~/lib/user-roles';
 import { m } from '~/paraglide/messages.js';
 
 // What an admin does to someone else from the users list, each a dialog of
-// its own (a drawer on a phone) that the row's menu opens: their role,
+// its own (a sheet on a phone) that the row's menu opens: their role,
 // signing them out everywhere, banning them and lifting the ban. Each posts
 // the user it acts on as `userId`, toasts once it has gone through and
 // closes; a refusal shows in the dialog.
@@ -88,21 +87,21 @@ function UserDialog<U>(
   });
 
   return (
-    <ResponsiveDialog open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
-      <ResponsiveDialogContent>
-        <ResponsiveDialogHeader>
-          <ResponsiveDialogTitle>{props.title}</ResponsiveDialogTitle>
-          <ResponsiveDialogDescription>{props.text}</ResponsiveDialogDescription>
-        </ResponsiveDialogHeader>
+    <Dialog open={props.open} onOpenChange={(open) => props.onOpenChange(open)}>
+      <DialogContent showCloseButton={false}>
+        <DialogHeader>
+          <DialogTitle>{props.title}</DialogTitle>
+          <DialogDescription>{props.text}</DialogDescription>
+        </DialogHeader>
         {/* While it posts the router marks the form aria-busy. Its parts
             lay out as the dialog's own. */}
         <form method="post" action={action} class="group contents">
           <input type="hidden" name="userId" value={props.user?.id ?? ''} />
-          <ResponsiveDialogBody class="empty:hidden">
+          <div class="flex flex-col gap-3 empty:hidden">
             {props.children}
             <Show when={error()}>{(error) => <FormAlert>{error().message}</FormAlert>}</Show>
-          </ResponsiveDialogBody>
-          <ResponsiveDialogFooter>
+          </div>
+          <DialogFooter>
             <Button variant="outline" onClick={() => props.onOpenChange(false)}>
               {m.form_cancel()}
             </Button>
@@ -110,10 +109,10 @@ function UserDialog<U>(
               <BusySpinner />
               {props.submit}
             </Button>
-          </ResponsiveDialogFooter>
+          </DialogFooter>
         </form>
-      </ResponsiveDialogContent>
-    </ResponsiveDialog>
+      </DialogContent>
+    </Dialog>
   );
 }
 

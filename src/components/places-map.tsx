@@ -18,9 +18,14 @@ import MoreIcon from '~icons/ri/more-2-fill';
 import type { QueryData } from '~/lib/query-data';
 import LocationPicker, { type MapMarker, parishPoints } from '~/components/location-picker';
 import { AddLink } from '~/components/list-page';
-import { ResponsiveMenu, ResponsiveMenuItem } from '~/components/responsive-menu';
 import PlacesTabs from '~/components/places-tabs';
 import { Button } from '~/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu';
 import {
   Card,
   CardAction,
@@ -216,9 +221,9 @@ export interface RowActions {
  * Delete (which hands over to `onDelete`, the list's one confirmation).
  * `more` goes on a line of its own under them (a link: a button can't hold
  * one), below lg only with `moreBelowLg` (where the map's card has it from
- * lg up). `id` marks the row for `scrollToRow`. The menu (ResponsiveMenu: a
- * dropdown, or a drawer on a phone) opens in a portal, so the panel's
- * scrolling can't clip it.
+ * lg up). `id` marks the row for `scrollToRow`. The menu (a dropdown, or a
+ * sheet on a phone) opens in the top layer, so the panel's scrolling can't
+ * clip it.
  */
 export function MapListRow(props: {
   id: number;
@@ -262,23 +267,32 @@ export function MapListRow(props: {
         {props.badges}
         <Show when={props.actions}>
           {(actions) => (
-            <ResponsiveMenu
-              label={m.places_row_actions()}
-              icon={<MoreIcon aria-hidden="true" />}
-              size="icon-sm"
-            >
-              <ResponsiveMenuItem href={actions().editHref} icon={<EditIcon aria-hidden="true" />}>
-                {actions().edit}
-              </ResponsiveMenuItem>
-              {/* Picked once the menu has closed: the dialog opens. */}
-              <ResponsiveMenuItem
-                variant="destructive"
-                icon={<DeleteIcon aria-hidden="true" />}
-                onSelect={() => actions().onDelete()}
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={(part) => (
+                  <Button
+                    {...part}
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={m.places_row_actions()}
+                    title={m.places_row_actions()}
+                  />
+                )}
               >
-                {actions().delete}
-              </ResponsiveMenuItem>
-            </ResponsiveMenu>
+                <MoreIcon aria-hidden="true" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" class="w-48">
+                <DropdownMenuItem render={(part) => <a {...part} href={actions().editHref} />}>
+                  <EditIcon aria-hidden="true" />
+                  {actions().edit}
+                </DropdownMenuItem>
+                {/* Picked once the menu has closed: the dialog opens. */}
+                <DropdownMenuItem variant="destructive" onSelect={() => actions().onDelete()}>
+                  <DeleteIcon aria-hidden="true" />
+                  {actions().delete}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
         </Show>
       </ItemActions>

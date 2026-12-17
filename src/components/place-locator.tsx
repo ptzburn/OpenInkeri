@@ -7,15 +7,14 @@ import type { Fault } from '~/components/form-fields';
 import { coordinateStatusLabels } from '~/components/labels';
 import LocationPicker, { churchPoint } from '~/components/location-picker';
 import PlaceSearch from '~/components/place-search';
-import {
-  ResponsiveDialog,
-  ResponsiveDialogBody,
-  ResponsiveDialogContent,
-  ResponsiveDialogFooter,
-  ResponsiveDialogHeader,
-  ResponsiveDialogTitle,
-} from '~/components/responsive-dialog';
 import { Button, buttonVariants } from '~/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '~/components/ui/dialog';
 import { Field, FieldTitle } from '~/components/ui/field';
 import { Spinner } from '~/components/ui/spinner';
 import { ToggleGroup, ToggleGroupItem } from '~/components/ui/toggle-group';
@@ -138,7 +137,7 @@ export function createLocation(start?: {
 
 /**
  * Where a locality added in a lookup field stands (NewPlaceFields): its
- * location line, and a button that opens a dialog (a drawer on a phone)
+ * location line, and a button that opens a dialog (a sheet on a phone)
  * with the gazetteer's search over a map, as on the locality page. A click
  * on the map or a settlement found sets the coordinates; a settlement found
  * is also handed to `onFound`, for the fields around to take its names and
@@ -165,8 +164,13 @@ export default function PlaceLocator(props: {
   const outside = untrack(() => props.location);
   const location = outside ?? createLocation();
   // The dialog's content (the map with it) is there only while it is open:
-  // MapLibre measures its box as it starts.
+  // MapLibre measures its box as it starts. The localities it shows are read
+  // here, outside it: on a phone the sheet can build its content afresh as
+  // it opens, and a read started by the first build then never landed.
   const [open, setOpen] = createSignal(false, { name: 'locator-open' });
+  const markers = createMemo((): Promise<QueryData<typeof getPlaceMarkers>> => getPlaceMarkers(), {
+    name: 'locator-markers',
+  });
   const located = () => location.status() !== 'unknown';
   const found = (hit: GazetteerHit) => {
     location.set(hit.latitude, hit.longitude);
@@ -193,28 +197,30 @@ export default function PlaceLocator(props: {
           <PinIcon aria-hidden="true" />
           {located() ? m.lookup_locate_change() : m.lookup_locate()}
         </Button>
-        {/* A large box over the form, or a drawer on a phone. In a portal,
+        {/* A large box over the form, or a sheet on a phone. In a portal,
             out of the form: its controls are buttons, which post nothing. */}
-        <ResponsiveDialog open={open()} onOpenChange={setOpen}>
-          <ResponsiveDialogContent class="flex h-[85dvh] max-h-none w-11/12 max-w-5xl flex-col gap-4 sm:max-w-5xl">
-            <ResponsiveDialogHeader>
-              <ResponsiveDialogTitle>
-                {m.lookup_locate_title({ name: props.name })}
-              </ResponsiveDialogTitle>
-            </ResponsiveDialogHeader>
-            <ResponsiveDialogBody class="min-h-0 flex-1">
+        <Dialog open={open()} onOpenChange={setOpen}>
+          <DialogContent
+            showCloseButton={false}
+            class="flex h-[85dvh] max-h-none w-11/12 max-w-5xl flex-col gap-4 sm:max-w-5xl"
+          >
+            <DialogHeader>
+              <DialogTitle>{m.lookup_locate_title({ name: props.name })}</DialogTitle>
+            </DialogHeader>
+            <div class="flex min-h-0 flex-1 flex-col gap-3">
               <PlaceSearch onPick={found} />
-              {/* The map waits for the localities around it. On a phone it
-                  has a height of its own (the drawer is as tall as what it
-                  holds), and a drag on it moves the map, not the drawer. */}
+              {/* The map waits for the localities around it, then fills
+                  the box's height left over; a drag on it moves the map,
+                  not a sheet it is in. */}
               <Loading
                 fallback={
-                  <div class="grid h-[40dvh] place-items-center rounded-lg bg-muted md:h-auto md:min-h-0 md:flex-1">
+                  <div class="grid min-h-0 flex-1 place-items-center rounded-lg bg-muted">
                     <Spinner class="size-6" aria-hidden="true" />
                   </div>
                 }
               >
                 <LocatorMap
+                  markers={markers()}
                   coordinates={location.coordinates()}
                   parishId={props.parishId ?? null}
                   onPick={location.set}
@@ -230,12 +236,12 @@ export default function PlaceLocator(props: {
                 onRemove={location.clear}
                 fault={undefined}
               />
-            </ResponsiveDialogBody>
-            <ResponsiveDialogFooter>
+            </div>
+            <DialogFooter>
               <Button onClick={() => setOpen(false)}>{m.lookup_locate_done()}</Button>
-            </ResponsiveDialogFooter>
-          </ResponsiveDialogContent>
-        </ResponsiveDialog>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </Show>
     </div>
   );
@@ -244,20 +250,18 @@ export default function PlaceLocator(props: {
 // The dialog's map, once it opens: the localities already located around,
 // the map starting at the chosen parish's church.
 function LocatorMap(props: {
+  markers: QueryData<typeof getPlaceMarkers>;
   coordinates: string;
   parishId: number | null;
   onPick: (lat: number, lng: number) => void;
 }) {
-  const markers = createMemo((): Promise<QueryData<typeof getPlaceMarkers>> => getPlaceMarkers(), {
-    name: 'locator-markers',
-  });
   return (
     <LocationPicker
-      class="h-[40dvh] rounded-lg md:h-auto md:min-h-0 md:flex-1"
+      class="min-h-0 flex-1 rounded-lg"
       value={props.coordinates}
       onPick={(lat, lng) => props.onPick(lat, lng)}
-      markers={markers()}
-      focus={churchPoint(markers(), props.parishId)}
+      markers={props.markers}
+      focus={churchPoint(props.markers, props.parishId)}
     />
   );
 }

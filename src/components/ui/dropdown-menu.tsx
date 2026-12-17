@@ -1,4 +1,5 @@
-// (App) Remix icons (~icons/ri), the app's own, in place of the registry's inline Lucide ones.
+// (App) Remix icons (~icons/ri), the app's own, in place of the registry's inline Lucide ones;
+// a bottom sheet on a small touch screen (presentation="auto").
 import { type ComponentProps } from '@solidjs/web';
 import * as MenuPrimitive from '@ui-sdk/solid/menu';
 import { createUniqueId, merge, omit } from 'solid-js';
@@ -7,7 +8,12 @@ import CheckIcon from '~icons/ri/check-line';
 
 import { cn } from '~/lib/utils';
 type DropdownMenuProps = ComponentProps<typeof MenuPrimitive.Menu>;
-const DropdownMenu = (props: DropdownMenuProps) => <MenuPrimitive.Menu {...props} />;
+// (App) A bottom sheet of finger-sized items on a small touch screen, a
+// popover elsewhere: UI SDK decides as it opens (the content's sheet: and
+// not-sheet: classes, the items' in-sheet: ones).
+const DropdownMenu = (props: DropdownMenuProps) => (
+  <MenuPrimitive.Menu presentation="auto" {...props} />
+);
 type DropdownMenuTriggerProps = Omit<ComponentProps<typeof MenuPrimitive.MenuTrigger>, 'class'> & {
   class?: string;
 };
@@ -22,10 +28,25 @@ const DropdownMenuContent = (props: DropdownMenuContentProps) => (
     <MenuPrimitive.MenuContent
       {...props}
       class={cn(
-        'min-w-32 rounded-md bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 duration-100 data-ending-style:animate-out data-ending-style:fade-out-0 data-ending-style:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 z-50 max-h-(--available-height) min-w-32 origin-(--transform-origin) overflow-x-hidden overflow-y-auto outline-none data-closed:overflow-hidden',
+        // (App) The registry's corners and motion only for the popover: a
+        // sheet is placed and moved by UI SDK, at the screen's bottom edge
+        // and as wide as it (whatever width the caller gives the popover).
+        // Left-aligned: UI SDK renders it in place, where it would take the
+        // alignment of what holds it (a table's right-aligned cell).
+        'text-left min-w-32 bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10 z-50 max-h-(--available-height) min-w-32 overflow-x-hidden overflow-y-auto outline-none data-closed:overflow-hidden',
+        'not-sheet:rounded-md not-sheet:origin-(--transform-origin) not-sheet:duration-100 not-sheet:data-ending-style:animate-out not-sheet:data-ending-style:fade-out-0 not-sheet:data-ending-style:zoom-out-95 not-sheet:data-[side=bottom]:slide-in-from-top-2 not-sheet:data-[side=left]:slide-in-from-right-2 not-sheet:data-[side=right]:slide-in-from-left-2 not-sheet:data-[side=top]:slide-in-from-bottom-2 not-sheet:data-open:animate-in not-sheet:data-open:fade-in-0 not-sheet:data-open:zoom-in-95',
         props.class,
+        'sheet:w-auto sheet:max-h-[90svh] sheet:rounded-t-xl sheet:rounded-b-none sheet:px-4 sheet:pt-4 sheet:pb-[max(1.5rem,env(safe-area-inset-bottom))]',
       )}
-    />
+    >
+      {/* (App) shadcn's bar atop a bottom sheet, saying it can be swiped
+          away; only in a sheet. */}
+      <div
+        aria-hidden="true"
+        class="mx-auto mb-3 hidden h-2 w-[100px] shrink-0 rounded-full bg-muted in-sheet:block"
+      />
+      {props.children}
+    </MenuPrimitive.MenuContent>
   </>
 );
 type DropdownMenuGroupProps = Omit<ComponentProps<typeof MenuPrimitive.MenuGroup>, 'class'> & {
@@ -72,7 +93,7 @@ const DropdownMenuItem = (rawProps: DropdownMenuItemProps) => {
       data-inset={local.inset}
       data-variant={local.variant}
       class={cn(
-        "gap-2 rounded-sm px-2 py-1.5 text-sm focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-inset:pl-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive dark:data-[variant=destructive]:focus:bg-destructive/20 [&_svg:not([class*='size-'])]:size-4 data-[variant=destructive]:*:[svg]:text-destructive group/dropdown-menu-item relative flex cursor-default items-center outline-hidden select-none data-inset:pl-8 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "in-sheet:min-h-11 in-sheet:text-base gap-2 rounded-sm px-2 py-1.5 text-sm focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-inset:pl-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:focus:text-destructive dark:data-[variant=destructive]:focus:bg-destructive/20 [&_svg:not([class*='size-'])]:size-4 data-[variant=destructive]:*:[svg]:text-destructive group/dropdown-menu-item relative flex cursor-default items-center outline-hidden select-none data-inset:pl-8 data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         local.class,
       )}
       {...others}
@@ -95,7 +116,7 @@ const DropdownMenuSubTrigger = (props: DropdownMenuSubTriggerProps) => {
     <MenuPrimitive.MenuSubTrigger
       data-inset={props.inset}
       class={cn(
-        "gap-2 rounded-sm px-2 py-1.5 text-sm focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-inset:pl-8 data-open:bg-accent data-open:text-accent-foreground [&_svg:not([class*='size-'])]:size-4 flex cursor-default items-center outline-hidden select-none data-inset:pl-8 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "in-sheet:min-h-11 in-sheet:text-base gap-2 rounded-sm px-2 py-1.5 text-sm focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-inset:pl-8 data-open:bg-accent data-open:text-accent-foreground [&_svg:not([class*='size-'])]:size-4 flex cursor-default items-center outline-hidden select-none data-inset:pl-8 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         props.class,
       )}
       {...others}
@@ -137,7 +158,7 @@ const DropdownMenuCheckboxItem = (props: DropdownMenuCheckboxItemProps) => {
     <MenuPrimitive.MenuCheckboxItem
       value={props.value ?? value}
       class={cn(
-        "gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground data-inset:pl-8 [&_svg:not([class*='size-'])]:size-4 relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "in-sheet:min-h-11 in-sheet:text-base gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground data-inset:pl-8 [&_svg:not([class*='size-'])]:size-4 relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         props.class,
       )}
       {...others}
@@ -171,7 +192,7 @@ const DropdownMenuRadioItem = (props: DropdownMenuRadioItemProps) => {
   return (
     <MenuPrimitive.MenuRadioItem
       class={cn(
-        "gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground data-inset:pl-8 [&_svg:not([class*='size-'])]:size-4 relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
+        "in-sheet:min-h-11 in-sheet:text-base gap-2 rounded-sm py-1.5 pr-8 pl-2 text-sm focus:bg-accent focus:text-accent-foreground focus:**:text-accent-foreground data-inset:pl-8 [&_svg:not([class*='size-'])]:size-4 relative flex cursor-default items-center outline-hidden select-none data-disabled:pointer-events-none data-disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         props.class,
       )}
       {...others}

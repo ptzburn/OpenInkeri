@@ -17,11 +17,6 @@ import ListPage, {
   useListBusy,
 } from '~/components/list-page';
 import { NavTab, NavTabs } from '~/components/nav-tabs';
-import {
-  ResponsiveMenu,
-  ResponsiveMenuItem,
-  ResponsiveMenuSeparator,
-} from '~/components/responsive-menu';
 import SearchBox from '~/components/search-box';
 import UserAvatar from '~/components/user-avatar';
 import {
@@ -33,6 +28,16 @@ import {
   type UserRow,
 } from '~/components/user-dialogs';
 import { Badge } from '~/components/ui/badge';
+import { Button } from '~/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu';
 import {
   Item,
   ItemActions,
@@ -240,37 +245,50 @@ function StatusBadge(props: { banned: boolean }) {
 function UserMenu(props: { user: UserRow; onAct: Act }) {
   const act = (kind: UserDialogKind) => () => props.onAct(props.user, kind);
   return (
-    <ResponsiveMenu
-      label={m.records_col_actions()}
-      icon={<MoreIcon aria-hidden="true" />}
-      size="icon-sm"
-      header={<div class="px-2 py-1.5 text-left text-sm font-medium">{props.user.name}</div>}
-      contentClass="w-56"
-    >
-      <ResponsiveMenuItem icon={<RoleIcon aria-hidden="true" />} onSelect={act('role')}>
-        {m.user_change_role()}
-      </ResponsiveMenuItem>
-      <ResponsiveMenuItem icon={<SignOutIcon aria-hidden="true" />} onSelect={act('sign-out')}>
-        {m.user_sign_out_menu()}
-      </ResponsiveMenuItem>
-      <ResponsiveMenuSeparator />
-      <Show
-        when={props.user.banned}
-        fallback={
-          <ResponsiveMenuItem
-            variant="destructive"
-            icon={<BanIcon aria-hidden="true" />}
-            onSelect={act('ban')}
-          >
-            {m.user_ban_menu()}
-          </ResponsiveMenuItem>
-        }
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={(part) => (
+          <Button
+            {...part}
+            variant="ghost"
+            size="icon-sm"
+            aria-label={m.records_col_actions()}
+            title={m.records_col_actions()}
+          />
+        )}
       >
-        <ResponsiveMenuItem icon={<BanIcon aria-hidden="true" />} onSelect={act('unban')}>
-          {m.user_unban_menu()}
-        </ResponsiveMenuItem>
-      </Show>
-    </ResponsiveMenu>
+        <MoreIcon aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" class="w-56">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{props.user.name}</DropdownMenuLabel>
+        </DropdownMenuGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={act('role')}>
+          <RoleIcon aria-hidden="true" />
+          {m.user_change_role()}
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={act('sign-out')}>
+          <SignOutIcon aria-hidden="true" />
+          {m.user_sign_out_menu()}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <Show
+          when={props.user.banned}
+          fallback={
+            <DropdownMenuItem variant="destructive" onSelect={act('ban')}>
+              <BanIcon aria-hidden="true" />
+              {m.user_ban_menu()}
+            </DropdownMenuItem>
+          }
+        >
+          <DropdownMenuItem onSelect={act('unban')}>
+            <BanIcon aria-hidden="true" />
+            {m.user_unban_menu()}
+          </DropdownMenuItem>
+        </Show>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 

@@ -1,7 +1,14 @@
 import { For } from 'solid-js';
 import TranslateIcon from '~icons/ri/translate-2';
 
-import { ResponsiveMenu, ResponsiveMenuItem } from '~/components/responsive-menu';
+import { Button } from '~/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '~/components/ui/dropdown-menu';
 import { m } from '~/paraglide/messages.js';
 import { type Locale, getLocale, locales, setLocale } from '~/paraglide/runtime.js';
 
@@ -12,28 +19,40 @@ function autonym(locale: Locale) {
   return name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);
 }
 
-// The header's language menu (a dropdown, or a drawer on a phone). setLocale
+// The header's language menu (a dropdown, or a sheet on a phone), the page's
+// language checked. setLocale
 // writes the PARAGLIDE_LOCALE cookie and reloads, so the server renders the
 // page in the new language; nothing on the page has to react to the change.
 export default function LanguageSwitcher(props: { size?: 'icon' | 'icon-sm' }) {
   return (
-    <ResponsiveMenu
-      label={m.sidebar_language()}
-      icon={<TranslateIcon aria-hidden="true" />}
-      size={props.size}
-      contentClass="w-40"
-    >
-      <For each={locales}>
-        {(locale) => (
-          <ResponsiveMenuItem
-            lang={locale}
-            current={locale === getLocale()}
-            onSelect={() => void setLocale(locale)}
-          >
-            {autonym(locale)}
-          </ResponsiveMenuItem>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={(part) => (
+          <Button
+            {...part}
+            variant="ghost"
+            size={props.size ?? 'icon'}
+            aria-label={m.sidebar_language()}
+            title={m.sidebar_language()}
+          />
         )}
-      </For>
-    </ResponsiveMenu>
+      >
+        <TranslateIcon aria-hidden="true" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" class="w-40">
+        <DropdownMenuRadioGroup
+          value={getLocale()}
+          onValueChange={(locale) => void setLocale(locale as Locale)}
+        >
+          <For each={locales}>
+            {(locale) => (
+              <DropdownMenuRadioItem value={locale} lang={locale}>
+                {autonym(locale)}
+              </DropdownMenuRadioItem>
+            )}
+          </For>
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
