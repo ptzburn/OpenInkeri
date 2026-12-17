@@ -1,8 +1,6 @@
 import { useSearchParams } from '@solidjs/router';
 import { defineFileRoute } from '@solidjs/router/fs';
 import { For, Show, createMemo, createSignal } from 'solid-js';
-import ActiveIcon from '~icons/ri/checkbox-circle-fill';
-import AdminIcon from '~icons/ri/shield-user-line';
 import BanIcon from '~icons/ri/forbid-line';
 import MoreIcon from '~icons/ri/more-fill';
 import RoleIcon from '~icons/ri/user-settings-line';
@@ -214,9 +212,6 @@ function UserName(props: { user: UserRow }) {
 function RoleBadge(props: { isAdmin: boolean }) {
   return (
     <Badge variant="outline" class="text-muted-foreground">
-      <Show when={props.isAdmin}>
-        <AdminIcon aria-hidden="true" />
-      </Show>
       {props.isAdmin ? m.user_role_admin() : m.user_role_user()}
     </Badge>
   );
@@ -225,18 +220,7 @@ function RoleBadge(props: { isAdmin: boolean }) {
 function StatusBadge(props: { banned: boolean }) {
   return (
     <Badge variant="outline" class="text-muted-foreground">
-      <Show
-        when={props.banned}
-        fallback={
-          <>
-            <ActiveIcon class="text-green-500 dark:text-green-400" aria-hidden="true" />
-            {m.user_status_active()}
-          </>
-        }
-      >
-        <BanIcon class="text-destructive" aria-hidden="true" />
-        {m.user_badge_banned()}
-      </Show>
+      {props.banned ? m.user_badge_banned() : m.user_status_active()}
     </Badge>
   );
 }
