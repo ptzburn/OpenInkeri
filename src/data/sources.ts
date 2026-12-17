@@ -55,6 +55,7 @@ export interface SourceRow {
   version: number;
   title: string;
   kind: RecordKind;
+  parishId: number | null;
   parish: { ru: string; fi: string | null } | null;
   yearFrom: number | null;
   yearTo: number | null;
@@ -86,8 +87,10 @@ export interface SourcePageRow {
 
 export interface SourcePagesData {
   id: number;
+  version: number;
   title: string;
   kind: RecordKind;
+  parishId: number | null;
   parish: { ru: string; fi: string | null } | null;
   yearFrom: number | null;
   yearTo: number | null;
@@ -102,6 +105,7 @@ export interface SourcePagesData {
   pages: SourcePageRow[];
 }
 
+/** What the edit dialog starts from: as the list's rows and a source's page have it. */
 export interface SourceEditData {
   id: number;
   version: number;
@@ -142,6 +146,7 @@ export const getSources = query(async (): Promise<SourceRow[]> => {
         version: true,
         title: true,
         kind: true,
+        parishId: true,
         yearFrom: true,
         yearTo: true,
         language: true,
@@ -205,8 +210,10 @@ export const getSourcePages = query(async (id: number): Promise<SourcePagesData 
       where: { id },
       columns: {
         id: true,
+        version: true,
         title: true,
         kind: true,
+        parishId: true,
         yearFrom: true,
         yearTo: true,
         language: true,
@@ -271,15 +278,6 @@ async function loadSource(id: number) {
 
 const countRecords = (id: number) => db.$count(record, eq(record.sourceId, id));
 
-/** One source for its edit page, with how many records it holds, or null if there is none. */
-export const getSourceEdit = query(async (id: number): Promise<SourceEditData | null> => {
-  'use server';
-  adminOnly();
-  const sourceId = v.parse(rowId, id);
-  const [row, records] = await Promise.all([loadSource(sourceId), countRecords(sourceId)]);
-  return row ? { ...row, records } : null;
-}, 'source-edit');
-
 // --- The form ----------------------------------------------------------------------
 
 // A year as typed, or empty.
@@ -326,13 +324,13 @@ const sourceRefusals: Refusals = {
 };
 
 /**
- * Creates a source (no id in the form) or saves the edit page's form over
- * one, then redirects: a new source to its page, where its photos are
- * added (its records are transcribed beside them), an edit to the sources
- * list. Refused, with the fields at fault, when a value doesn't read (or
+ * Creates a source (no id in the form) or saves the edit dialog's form over
+ * one: a new source then opens on its page, where its photos are added (its
+ * records are transcribed beside them); an edit stays on the page it was
+ * made from, whose queries the router revalidates. Refused, with the fields at fault, when a value doesn't read (or
  * the years run backwards); when the type would change while records
  * belong to the source (their details are the type's); and when the source
- * changed since the page loaded it.
+ * changed since the dialog loaded it.
  *
  * The parish is typed by name and linked to the parish it names (the form
  * does this as the admin types; here for a form posted before JavaScript
@@ -406,14 +404,15 @@ export const saveSource = formAction(async (formData: FormData) => {
     { undo: () => deleteCreated(added) },
   );
   // A new source opens on its page, where its photos are added.
-  throw redirect(before ? paths.sources() : paths.sources(saved)());
+  if (!before) throw redirect(paths.sources(saved)());
 }, 'save-source');
 
 const deletion = deletionForm();
 
 /**
- * Deletes the edit page's source, with its sections, once confirmed in its
- * dialog, then redirects to the sources list. Refused while records
+ * Deletes a source, with its sections, once confirmed in its dialog (from
+ * the list's row menu or the source's own), then redirects to the sources
+ * list. Refused while records
  * belong to it, and, like a save, when it changed since the page loaded it.
  */
 export const deleteSource = formAction(async (formData: FormData) => {

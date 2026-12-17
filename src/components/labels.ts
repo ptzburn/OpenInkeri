@@ -13,6 +13,7 @@ import type {
   SourceLanguage,
 } from '~/lib/record-kinds';
 import type { EditedRole } from '~/lib/record-people';
+import type { SourceProgress } from '~/lib/source-filters';
 import type { UserRole } from '~/lib/user-roles';
 import type { PersonaRole } from '~/server/database/schema';
 import { m } from '~/paraglide/messages.js';
@@ -43,6 +44,14 @@ export const sourceLanguageLabels: Labels<SourceLanguage> = {
   de: m.source_language_de,
   et: m.source_language_et,
   la: m.source_language_la,
+};
+
+/** How far a source is transcribed, as the sources list's filter names it. */
+export const sourceProgressLabels: Labels<SourceProgress> = {
+  'not-started': m.sources_progress_not_started,
+  started: m.sources_progress_started,
+  done: m.sources_progress_done,
+  'no-photos': m.sources_no_photos,
 };
 
 export const recordStatusLabels: Labels<RecordStatus> = {

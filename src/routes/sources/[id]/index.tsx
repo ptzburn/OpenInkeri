@@ -12,19 +12,32 @@ import CheckIcon from '~icons/ri/check-line';
 import FolderIcon from '~icons/ri/folder-add-line';
 import ImageAddIcon from '~icons/ri/image-add-line';
 import EditIcon from '~icons/ri/pencil-line';
+import DeleteIcon from '~icons/ri/delete-bin-line';
+import MoreIcon from '~icons/ri/more-fill';
 
 import type { QueryData } from '~/lib/query-data';
 import { recordKindLabels, sourceLanguageLabels } from '~/components/labels';
+import { DeleteDialog } from '~/components/form-fields';
 import { useCanEdit } from '~/components/list-page';
 import PageUpload, { type UploadControls } from '~/components/page-upload';
+import SourceDialog from '~/components/source-dialog';
 import { sourceRecordsHref, transcribedPercent } from '~/components/source-links';
 import { Badge } from '~/components/ui/badge';
 import { Button } from '~/components/ui/button';
-import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '~/components/ui/card';
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '~/components/ui/card';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '~/components/ui/dropdown-menu';
 import {
@@ -36,9 +49,14 @@ import {
   EmptyTitle,
 } from '~/components/ui/empty';
 import { Progress } from '~/components/ui/progress';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '~/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '~/components/ui/toggle-group';
-import { type SourcePageRow, type SourcePagesData, getSourcePages } from '~/data/sources';
+import { type ParishOption, getParishOptions } from '~/data/parishes';
+import {
+  type SourcePageRow,
+  type SourcePagesData,
+  deleteSource,
+  getSourcePages,
+} from '~/data/sources';
 import { localName, pageName, yearSpan } from '~/lib/format';
 import { photoUrl } from '~/lib/photos';
 import { type SourceLanguage, sourceLanguages } from '~/lib/record-kinds';
@@ -78,6 +96,13 @@ export default function SourcePages(props: RouteProps<'/sources/:id/'>) {
     { name: 'source-pages' },
   );
   const canEdit = useCanEdit('source-pages-me');
+  // The edit dialog's parish choices, loaded with the page for admins, so
+  // the dialog opens on its fields.
+  const parishes = createMemo(
+    (): Promise<QueryData<typeof getParishOptions>> | undefined =>
+      canEdit() ? getParishOptions() : undefined,
+    { name: 'source-pages-parishes' },
+  );
 
   return (
     <main class="flex min-w-0 flex-1 flex-col gap-6 p-4 md:p-6">
@@ -88,7 +113,7 @@ export default function SourcePages(props: RouteProps<'/sources/:id/'>) {
             style={{ opacity: isPending(source) ? 0.5 : 1 }}
           >
             <Title>{`${s().title} - ${env.VITE_APP_NAME}`}</Title>
-            <SourceView source={s()} canEdit={canEdit()} />
+            <SourceView source={s()} canEdit={canEdit()} parishes={parishes()} />
           </div>
         )}
       </Show>
@@ -114,16 +139,27 @@ type Filter = 'all' | 'todo' | 'done';
 
 /**
  * A source's page: its title and what it is, with its records (Show
- * records) and, for admins, Edit, Add pages and the next page to transcribe;
- * its figures as cards (pages, records, pages transcribed, records not
- * marked on their photo); then its pages, filtered to those to do or done,
- * each saying how many records it has, and About, the rest of what it is.
+ * records) and, for admins, Add pages, the next page to transcribe and a
+ * menu with Edit source and Delete source (each a dialog); its figures as
+ * cards (pages, records, pages transcribed, records not marked on their
+ * photo) beside About, the rest of what it is; then its pages, filtered to
+ * those to do or done, each saying how many records it has.
  */
-function SourceView(props: { source: SourcePagesData; canEdit: boolean }) {
+function SourceView(props: {
+  source: SourcePagesData;
+  canEdit: boolean;
+  /** The edit dialog's parish choices, for an admin. */
+  parishes: ParishOption[] | undefined;
+}) {
   // The upload's pickers, which the header's menu and the empty state open.
   let upload: UploadControls | undefined;
-  const [tab, setTab] = createSignal('pages', { name: 'source-tab' });
   const [filter, setFilter] = createSignal<Filter>('all', { name: 'source-filter' });
+  const [dialog, setDialog] = createSignal<'edit' | 'delete' | null>(null, {
+    name: 'source-dialog',
+  });
+  const closeOn = (open: boolean) => {
+    if (!open) setDialog(null);
+  };
   // The photos records are transcribed from: those with a page number.
   const numbered = createMemo(() => props.source.pages.filter((page) => page.label !== null), {
     name: 'source-numbered',
@@ -168,15 +204,6 @@ function SourceView(props: { source: SourcePagesData; canEdit: boolean }) {
             </Button>
           </Show>
           <Show when={props.canEdit}>
-            <Button
-              render={(part) => <a {...part} href={paths.sources(props.source.id).edit()} />}
-              variant="outline"
-              size="icon-sm"
-              aria-label={m.source_edit_open()}
-              title={m.source_edit_open()}
-            >
-              <EditIcon aria-hidden="true" />
-            </Button>
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={(part) => (
@@ -216,62 +243,92 @@ function SourceView(props: { source: SourcePagesData; canEdit: boolean }) {
                 </Button>
               )}
             </Show>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={(part) => (
+                  <Button
+                    {...part}
+                    variant="outline"
+                    size="icon-sm"
+                    aria-label={m.source_more()}
+                    title={m.source_more()}
+                  />
+                )}
+              >
+                <MoreIcon aria-hidden="true" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" class="w-48">
+                {/* Picked once the menu has closed: the dialog opens. */}
+                <DropdownMenuItem onSelect={() => setDialog('edit')}>
+                  <EditIcon aria-hidden="true" />
+                  {m.source_edit_menu()}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem variant="destructive" onSelect={() => setDialog('delete')}>
+                  <DeleteIcon aria-hidden="true" />
+                  {m.source_delete_menu()}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </Show>
         </div>
       </div>
 
-      <div class="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <StatCard
-          label={m.source_stat_pages()}
-          value={props.source.pages.length}
-          note={props.source.pages.length ? m.source_stat_pages_note() : m.source_stat_pages_none()}
-        />
-        <StatCard
-          label={m.source_stat_records()}
-          value={props.source.records}
-          note={m.source_stat_records_note()}
-        />
-        <Show when={props.source.pages.length}>
+      {/* The figures two by two beside About; About under them on a narrow screen. */}
+      <div class="flex flex-wrap gap-4">
+        <div class="grid min-w-0 flex-[999_1_28rem] grid-cols-2 gap-4">
           <StatCard
-            label={m.source_stat_transcribed()}
-            value={
-              <>
-                {done()}
-                <span class="text-base font-medium text-muted-foreground">
-                  {' / '}
-                  {numbered().length}
-                </span>
-              </>
+            label={m.source_stat_pages()}
+            value={props.source.pages.length}
+            note={
+              props.source.pages.length ? m.source_stat_pages_note() : m.source_stat_pages_none()
             }
-            note={m.source_stat_transcribed_note({ percent: percent() })}
-          >
-            <Progress
-              value={percent()}
-              aria-label={m.sources_transcribed_of({ done: done(), count: numbered().length })}
-            />
-          </StatCard>
-          <StatCard
-            label={m.source_stat_unmarked()}
-            value={props.source.unmarked}
-            note={m.source_stat_unmarked_note()}
           />
-        </Show>
+          <StatCard
+            label={m.source_stat_records()}
+            value={props.source.records}
+            note={m.source_stat_records_note()}
+          />
+          <Show when={props.source.pages.length}>
+            <StatCard
+              label={m.source_stat_transcribed()}
+              value={
+                <>
+                  {done()}
+                  <span class="text-base font-medium text-muted-foreground">
+                    {' / '}
+                    {numbered().length}
+                  </span>
+                </>
+              }
+              note={m.source_stat_transcribed_note({ percent: percent() })}
+            >
+              <Progress
+                value={percent()}
+                aria-label={m.sources_transcribed_of({ done: done(), count: numbered().length })}
+              />
+            </StatCard>
+            <StatCard
+              label={m.source_stat_unmarked()}
+              value={props.source.unmarked}
+              note={m.source_stat_unmarked_note()}
+            />
+          </Show>
+        </div>
+        <About source={props.source} onEdit={props.canEdit ? () => setDialog('edit') : undefined} />
       </div>
 
       <Show when={props.canEdit}>
         <PageUpload sourceId={props.source.id} controls={(controls) => (upload = controls)} />
       </Show>
 
-      <Tabs value={tab()} onValueChange={(value) => setTab(String(value))}>
+      <section aria-labelledby="source-pages" class="flex flex-col gap-3">
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <TabsList aria-label={m.source_tabs_label()}>
-            <TabsTrigger value="pages">
-              {m.source_tab_pages()}
-              <Badge variant="secondary">{props.source.pages.length}</Badge>
-            </TabsTrigger>
-            <TabsTrigger value="about">{m.source_tab_about()}</TabsTrigger>
-          </TabsList>
-          <Show when={tab() === 'pages' && numbered().length}>
+          <h2 id="source-pages" class="flex items-center gap-2 text-base font-semibold">
+            {m.source_pages_title()}
+            <Badge variant="secondary">{props.source.pages.length}</Badge>
+          </h2>
+          <Show when={numbered().length}>
             <ToggleGroup
               variant="outline"
               size="sm"
@@ -296,70 +353,89 @@ function SourceView(props: { source: SourcePagesData; canEdit: boolean }) {
             </ToggleGroup>
           </Show>
         </div>
-        <TabsContent value="pages" class="pt-2">
+        <Show
+          when={props.source.pages.length}
+          fallback={
+            <NoPhotos
+              canEdit={props.canEdit}
+              onPhotos={() => upload?.photos()}
+              onFolder={() => upload?.folder()}
+            />
+          }
+        >
           <Show
-            when={props.source.pages.length}
+            when={shown().length}
             fallback={
-              <NoPhotos
-                canEdit={props.canEdit}
-                onPhotos={() => upload?.photos()}
-                onFolder={() => upload?.folder()}
-              />
+              <p class="py-6 text-center text-muted-foreground">
+                {filter() === 'todo' ? m.source_filter_none_todo() : m.source_filter_none_done()}
+              </p>
             }
           >
-            <Show
-              when={shown().length}
-              fallback={
-                <p class="py-6 text-center text-muted-foreground">
-                  {filter() === 'todo' ? m.source_filter_none_todo() : m.source_filter_none_done()}
-                </p>
-              }
-            >
-              <ul class="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3">
-                <For each={shown()} keyed={(page) => page.position}>
-                  {(page) => (
-                    <li>
-                      <a
-                        href={pageHref(page())}
-                        class="flex flex-col gap-1.5 rounded-lg p-1 transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                      >
-                        <img
-                          src={photoUrl('thumbs', page().key)}
-                          alt=""
-                          width={page().width}
-                          height={page().height}
-                          loading="lazy"
-                          class="aspect-5/4 w-full rounded-sm border bg-muted object-cover"
-                        />
-                        <span class="flex min-h-5 items-center justify-between gap-1 text-xs">
-                          <span class="text-muted-foreground tabular-nums">
-                            {pageName(page().position, page().label)}
-                          </span>
-                          <Show when={page().records}>
-                            {(records) => (
-                              <Badge
-                                variant="secondary"
-                                aria-label={m.sources_records({ count: records() })}
-                                title={m.sources_records({ count: records() })}
-                              >
-                                <CheckIcon aria-hidden="true" />
-                                {records()}
-                              </Badge>
-                            )}
-                          </Show>
+            <ul class="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3">
+              <For each={shown()} keyed={(page) => page.position}>
+                {(page) => (
+                  <li>
+                    <a
+                      href={pageHref(page())}
+                      class="flex flex-col gap-1.5 rounded-lg p-1 transition-colors hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    >
+                      <img
+                        src={photoUrl('thumbs', page().key)}
+                        alt=""
+                        width={page().width}
+                        height={page().height}
+                        loading="lazy"
+                        class="aspect-5/4 w-full rounded-sm border bg-muted object-cover"
+                      />
+                      <span class="flex min-h-5 items-center justify-between gap-1 text-xs">
+                        <span class="text-muted-foreground tabular-nums">
+                          {pageName(page().position, page().label)}
                         </span>
-                      </a>
-                    </li>
-                  )}
-                </For>
-              </ul>
-            </Show>
+                        <Show when={page().records}>
+                          {(records) => (
+                            <Badge
+                              variant="secondary"
+                              aria-label={m.sources_records({ count: records() })}
+                              title={m.sources_records({ count: records() })}
+                            >
+                              <CheckIcon aria-hidden="true" />
+                              {records()}
+                            </Badge>
+                          )}
+                        </Show>
+                      </span>
+                    </a>
+                  </li>
+                )}
+              </For>
+            </ul>
           </Show>
-        </TabsContent>
-        <TabsContent value="about" class="pt-2">
-          <About source={props.source} />
-        </TabsContent>
-      </Tabs>
+        </Show>
+      </section>
+
+      <Show when={props.canEdit}>
+        <SourceDialog
+          source={props.source}
+          parishes={props.parishes}
+          open={dialog() === 'edit'}
+          onOpenChange={closeOn}
+        />
+        <DeleteDialog
+          action={deleteSource}
+          id={props.source.id}
+          version={props.source.version}
+          title={m.source_delete()}
+          text={m.source_delete_text()}
+          inUse={
+            props.source.records
+              ? m.source_delete_in_use({ count: props.source.records })
+              : undefined
+          }
+          deleted={m.source_deleted({ title: props.source.title })}
+          open={dialog() === 'delete'}
+          onOpenChange={closeOn}
+        />
+      </Show>
     </>
   );
 }
@@ -416,28 +492,55 @@ function NoPhotos(props: { canEdit: boolean; onPhotos: () => void; onFolder: () 
   );
 }
 
-/** The rest of what a source is: its type, parish, years, language, archive reference and notes. */
-function About(props: { source: SourcePagesData }) {
-  const rows = (): [string, string | null][] => [
-    [m.sources_col_kind(), recordKindLabels[props.source.kind]()],
-    [m.sources_col_parish(), localName(props.source.parish) || null],
-    [m.sources_col_years(), yearSpan(props.source.yearFrom, props.source.yearTo) || null],
-    [m.source_language(), languageName(props.source.language)],
-    [m.source_archive(), props.source.archiveReference],
-    [m.form_note(), props.source.note],
+/**
+ * The rest of what a source is, always in view: its type, parish, years,
+ * language, archive reference and note, with Edit for admins (`onEdit`).
+ */
+function About(props: { source: SourcePagesData; onEdit?: () => void }) {
+  const rows = (): { label: string; value: string | null }[] => [
+    { label: m.sources_col_kind(), value: recordKindLabels[props.source.kind]() },
+    { label: m.sources_col_parish(), value: localName(props.source.parish) || null },
+    {
+      label: m.sources_col_years(),
+      value: yearSpan(props.source.yearFrom, props.source.yearTo) || null,
+    },
+    { label: m.source_about_language(), value: languageName(props.source.language) },
+    { label: m.source_archive(), value: props.source.archiveReference },
+    { label: m.form_note(), value: props.source.note },
   ];
   return (
-    <dl class="grid max-w-2xl grid-cols-[minmax(0,12rem)_1fr] gap-x-6 gap-y-3 text-sm">
-      <For each={rows()}>
-        {([label, value]) => (
-          <>
-            <dt class="text-muted-foreground">{label}</dt>
-            <dd class="whitespace-pre-line">
-              {value ?? <span class="text-muted-foreground">—</span>}
-            </dd>
-          </>
-        )}
-      </For>
-    </dl>
+    <Card class="min-w-0 flex-[1_1_20rem]">
+      <CardHeader>
+        <CardTitle>
+          <h2>{m.source_about_title()}</h2>
+        </CardTitle>
+        <CardDescription>{m.source_about_text()}</CardDescription>
+        <Show when={props.onEdit}>
+          {(edit) => (
+            <CardAction>
+              <Button variant="outline" size="sm" onClick={() => edit()()}>
+                <EditIcon aria-hidden="true" />
+                {m.source_about_edit()}
+              </Button>
+            </CardAction>
+          )}
+        </Show>
+      </CardHeader>
+      <CardContent>
+        <dl class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
+          {/* Keyed by label: each read of the source makes the rows anew. */}
+          <For each={rows()} keyed={(row) => row.label}>
+            {(row) => (
+              <>
+                <dt class="text-muted-foreground">{row().label}</dt>
+                <dd class="break-words whitespace-pre-line">
+                  {row().value ?? <span class="text-muted-foreground">—</span>}
+                </dd>
+              </>
+            )}
+          </For>
+        </dl>
+      </CardContent>
+    </Card>
   );
 }
